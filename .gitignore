@@ -1,0 +1,9 @@
+/bin/
+/dist/
+/save/*.json
+/super-mario-go
+*.exe
+*.test
+*.out
+.idea/
+.vscode/
