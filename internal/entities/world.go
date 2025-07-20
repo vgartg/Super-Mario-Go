@@ -1,0 +1,504 @@
+package entities
+
+import (
+	"math"
+
+	"mario/internal/engine"
+	"mario/internal/level"
+)
+
+// Result is how a level ended.
+type Result int
+
+const (
+	Running Result = iota
+	Cleared
+	Died
+	Warped
+)
+
+// Session survives from level to level.
+type Session struct {
+	Score, Coins, Lives int
+	Power               Power
+	Feather, Shield     bool
+	Magnet              int
+}
+
+// Spot is a place to start from.
+type Spot struct{ Area, X, Y int }
+
+// Segment switches scenery part-way through an area. Only the endless mode
+// has more than one.
+type Segment struct {
+	X                     int
+	Biome, Tileset, Music string
+}
+
+type bump struct {
+	x, y, t int
+}
+
+// zone is the live state of one area, kept while Mario is elsewhere.
+type zone struct {
+	area   *level.Area
+	width  int
+	tiles  []level.Tile
+	spawns []level.Entity
+	next   int
+	ents   []Entity
+	camX   float64
+	ready  bool
+}
+
+// World runs one level.
+type World struct {
+	Session
+	Level *level.Level
+	Mario Mario
+	Cam   engine.Camera
+
+	Time     int
+	Frame    int
+	Result   Result
+	WarpTo   int
+	Mid      *Spot // checkpoint reached so far
+	Segments []Segment
+	Message  []string // dialogue shown in the middle of the screen
+	Hint     string   // tutorial line at the bottom
+	Quiet    bool     // skip sounds and particles
+	Hints    bool     // show tutorial signs
+	Endless  bool
+
+	Sounds []string // played and cleared by whoever runs the world
+
+	zones  []*zone
+	cur    int
+	freeze int
+	bumps  []bump
+	fx     []particle
+	coinsB map[int]int // hits left in multi-coin bricks
+	nextID int
+	rng    uint32
+	cut    int // cutscene clock
+}
+
+// NewWorld starts a level, optionally from a checkpoint.
+func NewWorld(l *level.Level, s Session, from *Spot) *World {
+	w := &World{Session: s, Level: l, Time: l.Time, rng: 0x9E3779B9, coinsB: map[int]int{}}
+	for _, a := range l.Areas() {
+		w.zones = append(w.zones, &zone{area: a, width: a.Width})
+	}
+	spot := Spot{Area: l.Start}
+	spot.X, spot.Y = w.zones[l.Start].area.StartX, w.zones[l.Start].area.StartY
+	if from != nil {
+		spot = *from
+		w.Mid = from
+	}
+	w.Mario = newMario(w)
+	w.enter(spot.Area, spot.X, spot.Y)
+	return w
+}
+
+// Clone makes an independent copy, which lets tools look into the future.
+func (w *World) Clone() *World {
+	n := *w
+	n.zones = make([]*zone, len(w.zones))
+	for i, z := range w.zones {
+		c := *z
+		if i == w.cur {
+			c.tiles = append([]level.Tile(nil), z.tiles...)
+			c.ents = make([]Entity, len(z.ents))
+			for j, e := range z.ents {
+				c.ents[j] = e.Clone()
+				c.ents[j].base().w = &n
+			}
+		}
+		n.zones[i] = &c
+	}
+	n.coinsB = make(map[int]int, len(w.coinsB))
+	for k, v := range w.coinsB {
+		n.coinsB[k] = v
+	}
+	n.bumps = append([]bump(nil), w.bumps...)
+	n.fx = append([]particle(nil), w.fx...)
+	n.Sounds = nil
+	n.Mario.w = &n
+	return &n
+}
+
+func (w *World) zone() *zone { return w.zones[w.cur] }
+
+// Area is the area Mario is in.
+func (w *World) Area() *level.Area { return w.zone().area }
+
+// AreaIndex is the number of that area.
+func (w *World) AreaIndex() int { return w.cur }
+
+// Width of the current area in tiles.
+func (w *World) Width() int { return w.zone().width }
+
+// Entities returns the live entities of the current area.
+func (w *World) Entities() []Entity { return w.zone().ents }
+
+// Segment returns the scenery at a tile column.
+func (w *World) Segment(tx int) Segment {
+	if len(w.Segments) == 0 {
+		a := w.Area()
+		return Segment{Biome: a.Biome, Tileset: a.Tileset, Music: a.Music}
+	}
+	s := w.Segments[0]
+	for _, n := range w.Segments {
+		if n.X <= tx {
+			s = n
+		}
+	}
+	return s
+}
+
+// Extend glues more columns to the right edge of the area.
+func (w *World) Extend(cols []level.Tile, spawns []level.Entity) {
+	z := w.zone()
+	z.tiles = append(z.tiles, cols...)
+	z.width += len(cols) / level.Height
+	z.spawns = append(z.spawns[:len(z.spawns):len(z.spawns)], spawns...)
+	w.Cam.Limit = float64(z.width*tile - engine.ScreenW)
+}
+
+// enter moves Mario to an area and wakes it up.
+func (w *World) enter(i, tx, ty int) {
+	old := w.zone()
+	old.camX = w.Cam.X
+	w.cur = i
+	z := w.zone()
+	if !z.ready {
+		z.tiles = z.area.Flat()
+		z.spawns = z.area.Entities
+		z.ready = true
+	} else {
+		// Clones of the world may share a sleeping zone, so take a private copy.
+		z.tiles = append([]level.Tile(nil), z.tiles...)
+		ents := make([]Entity, len(z.ents))
+		for j, e := range z.ents {
+			ents[j] = e.Clone()
+			ents[j].base().w = w
+		}
+		z.ents = ents
+	}
+	m := &w.Mario
+	m.X, m.Y = float64(tx*tile)+2, float64((ty+1)*tile)-m.H
+	m.VX, m.VY, m.ride = 0, 0, 0
+	m.state = stNormal
+	w.Cam = engine.Camera{Limit: float64(z.width*tile - engine.ScreenW), X: z.camX}
+	if m.X < z.camX || m.X > z.camX+engine.ScreenW-32 || z.camX == 0 {
+		w.Cam.Jump(m.X)
+	}
+	for z.next < len(z.spawns) && z.spawns[z.next].X*tile < w.Cam.X-2*tile {
+		z.next++
+	}
+	switch w.At(tx, ty) {
+	case level.PipeTL:
+		m.X = float64((tx+1)*tile) - m.W/2
+		m.Y = float64(ty * tile)
+		m.state, m.clock = stPipeUp, 0
+		w.Play("pipe")
+	}
+	if z.area.Autowalk {
+		m.state = stAutowalk
+	}
+	w.spawnAhead()
+}
+
+// At returns the tile at a position, Empty outside the map.
+func (w *World) At(tx, ty int) level.Tile {
+	z := w.zone()
+	if tx < 0 || ty < 0 || tx >= z.width || ty >= level.Height {
+		return level.Empty
+	}
+	return z.tiles[tx*level.Height+ty]
+}
+
+// Set changes a tile.
+func (w *World) Set(tx, ty int, t level.Tile) {
+	z := w.zone()
+	if tx >= 0 && ty >= 0 && tx < z.width && ty < level.Height {
+		z.tiles[tx*level.Height+ty] = t
+	}
+}
+
+// Solid implements engine.Grid. The sides of the map are walls, pits are not.
+func (w *World) Solid(tx, ty int) bool {
+	if tx < 0 || tx >= w.zone().width {
+		return true
+	}
+	return level.IsSolid(w.At(tx, ty))
+}
+
+// Play queues a sound effect.
+func (w *World) Play(name string) {
+	if !w.Quiet {
+		w.Sounds = append(w.Sounds, name)
+	}
+}
+
+func (w *World) rand() float64 {
+	w.rng ^= w.rng << 13
+	w.rng ^= w.rng >> 17
+	w.rng ^= w.rng << 5
+	return float64(w.rng%10000) / 10000
+}
+
+func (w *World) add(e Entity) {
+	b := e.base()
+	w.nextID++
+	b.ID, b.w = w.nextID, w
+	z := w.zone()
+	z.ents = append(z.ents, e)
+}
+
+func (w *World) spawnAhead() {
+	z := w.zone()
+	edge := w.Cam.X + engine.ScreenW + 2*tile
+	for z.next < len(z.spawns) && z.spawns[z.next].X*tile < edge {
+		e := z.spawns[z.next]
+		z.next++
+		if f := spawners[e.Type]; f != nil {
+			if n := f(w, e); n != nil {
+				w.add(n)
+			}
+		}
+	}
+}
+
+// Award gives points and shows them.
+func (w *World) Award(points int, x, y float64) {
+	w.Score += points
+	w.popup(points, x, y)
+}
+
+// OneUp gives an extra life.
+func (w *World) OneUp(x, y float64) {
+	w.Lives = min(w.Lives+1, 99)
+	w.Play("1up")
+	w.popup(-1, x, y)
+}
+
+// AddCoin counts a coin; every hundredth is a life.
+func (w *World) AddCoin() {
+	w.Coins++
+	w.Score += 200
+	w.Play("coin")
+	if w.Coins >= 100 {
+		w.Coins -= 100
+		w.OneUp(w.Mario.X, w.Mario.Y)
+	}
+}
+
+// Underwater reports whether Mario swims here.
+func (w *World) Underwater() bool { return w.Area().Water }
+
+// Locked reports whether some door on this level is still closed.
+func (w *World) Locked() bool {
+	for _, z := range w.zones {
+		if !z.ready {
+			continue
+		}
+		for _, t := range z.tiles {
+			if t == level.DoorLock {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Busy is true while a cutscene is playing and pausing makes no sense.
+func (w *World) Busy() bool { return w.Mario.state != stNormal || w.Result != Running }
+
+// Update advances the world by one frame.
+func (w *World) Update(in engine.Buttons, dt float64) {
+	w.Frame++
+	if w.Result != Running {
+		return
+	}
+	w.updateFX(dt)
+	m := &w.Mario
+	m.input(in)
+	if w.freeze > 0 {
+		w.freeze--
+		return
+	}
+	if m.state == stDying {
+		m.updateDying(dt)
+		return
+	}
+	w.tick()
+	z := w.zone()
+	// Platforms go first so that Mario rides them without lagging behind.
+	for _, e := range z.ents {
+		if _, ok := e.(Platform); ok {
+			e.base().Age++
+			e.Update(dt)
+		}
+	}
+	area := w.cur
+	m.Update(dt)
+	if w.cur != area || w.Result != Running {
+		return
+	}
+	for i := 0; i < len(z.ents); i++ {
+		e := z.ents[i]
+		if _, ok := e.(Platform); ok || e.base().Dead {
+			continue
+		}
+		e.base().Age++
+		e.Update(dt)
+	}
+	w.interact()
+	w.secrets()
+	if w.cur != area {
+		return
+	}
+	w.Cam.Follow(m.X)
+	w.spawnAhead()
+	w.sweep()
+}
+
+// tick runs the level clock: one unit is 24 frames, as on the NES.
+func (w *World) tick() {
+	if w.Time <= 0 || w.Mario.state != stNormal || w.Frame%24 != 0 || w.Endless {
+		return
+	}
+	w.Time--
+	switch w.Time {
+	case 100:
+		w.Play("hurry")
+	case 0:
+		w.Mario.Die()
+	}
+}
+
+// interact resolves contacts between Mario, enemies and pickups.
+func (w *World) interact() {
+	m := &w.Mario
+	z := w.zone()
+	ents := z.ents
+	for i := 0; i < len(ents); i++ {
+		e := ents[i]
+		b := e.base()
+		if b.Dead {
+			continue
+		}
+		if en, ok := e.(Enemy); ok {
+			for j := i + 1; j < len(ents); j++ {
+				o, ok := ents[j].(Enemy)
+				if ok && !o.base().Dead && b.Overlaps(o.base().Rect) {
+					bounceOff(b, o.base())
+				}
+			}
+			if m.solid() && b.Overlaps(m.hurtbox()) {
+				w.meet(m, en)
+			}
+			continue
+		}
+		if p, ok := e.(Pickup); ok && m.solid() && b.Overlaps(m.Rect) {
+			p.Collect(m)
+		}
+	}
+}
+
+func (w *World) meet(m *Mario, en Enemy) {
+	b := en.base()
+	switch {
+	case m.Star > 0:
+		if en.Knock(sign(b.CX()-m.CX()), ByStar) {
+			w.Play("kick")
+			w.Award(200, b.X, b.Y)
+		}
+	case m.VY > 0 && m.prevBottom <= b.Y+math.Max(6, b.H/2) || m.VY > 1 && m.Bottom() < b.CY():
+		en.Stomp(m)
+	default:
+		en.Touch(m)
+	}
+}
+
+// bounceOff makes two walkers turn away from each other.
+func bounceOff(a, b *Base) {
+	if a.VX == 0 && b.VX == 0 || a.VY < 0 || b.VY < 0 {
+		return
+	}
+	if a.X > b.X {
+		a, b = b, a
+	}
+	if a.VX > 0 && a.VX < 2 {
+		a.VX, a.Dir = -a.VX, -1
+	}
+	if b.VX < 0 && b.VX > -2 {
+		b.VX, b.Dir = -b.VX, 1
+	}
+}
+
+// secrets handles maze loops, checkpoints and falling out of bonus rooms.
+func (w *World) secrets() {
+	m := &w.Mario
+	a := w.Area()
+	if mid := a.Mid; mid > 0 && w.Mid == nil && m.X > float64(mid*tile) {
+		y := level.Height - 1
+		for y > 2 && w.Solid(mid, y-1) {
+			y--
+		}
+		w.Mid = &Spot{w.cur, mid, y - 1}
+	}
+	for i := range a.Secrets {
+		s := &a.Secrets[i]
+		switch s.Type {
+		case "loop":
+			at := float64(s.X * tile)
+			if m.state != stNormal || m.X < at || m.X-m.VX-1 >= at {
+				continue
+			}
+			if row := engine.TileAt(m.Bottom() - 1); row >= s.Y && row <= s.TY {
+				continue
+			}
+			w.loopBack(float64(s.N * tile))
+		case "fall":
+			if m.Y > engine.ScreenH && m.solid() {
+				w.enter(s.Area, s.TX, s.TY)
+				return
+			}
+		}
+	}
+}
+
+func (w *World) loopBack(d float64) {
+	w.Mario.X -= d
+	w.Cam.X = math.Max(0, w.Cam.X-d)
+	z := w.zone()
+	z.ents = z.ents[:0:0]
+	z.next = 0
+	for z.next < len(z.spawns) && z.spawns[z.next].X*tile < w.Cam.X+engine.ScreenW {
+		z.next++
+	}
+}
+
+func (w *World) sweep() {
+	z := w.zone()
+	keep := z.ents[:0]
+	for _, e := range z.ents {
+		b := e.base()
+		if !b.Dead && b.Right() > w.Cam.X-4*tile {
+			keep = append(keep, e)
+		}
+	}
+	for i := len(keep); i < len(z.ents); i++ {
+		z.ents[i] = nil
+	}
+	z.ents = keep
+}
+
+func sign(v float64) float64 {
+	if v < 0 {
+		return -1
+	}
+	return 1
+}
