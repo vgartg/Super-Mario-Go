@@ -15,6 +15,7 @@ type particle struct {
 	x, y       float64
 	vx, vy, g  float64
 	life, left int
+	upside     bool
 }
 
 const maxParticles = 160
@@ -106,5 +107,5 @@ func (p *particle) draw(c engine.Canvas) {
 		}
 		name += fmt.Sprint(f + 1)
 	}
-	c.Sprite(name, p.x, p.y, engine.DrawOpts{})
+	c.Sprite(name, p.x, p.y, engine.DrawOpts{FlipY: p.upside})
 }

@@ -322,6 +322,7 @@ func (w *World) Update(in engine.Buttons, dt float64) {
 		return
 	}
 	w.updateFX(dt)
+	w.Hint = ""
 	m := &w.Mario
 	m.input(in)
 	if w.freeze > 0 {
@@ -355,6 +356,7 @@ func (w *World) Update(in engine.Buttons, dt float64) {
 		e.Update(dt)
 	}
 	w.interact()
+	w.pullCoins()
 	w.secrets()
 	if w.cur != area {
 		return
