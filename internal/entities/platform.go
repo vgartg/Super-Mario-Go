@@ -8,6 +8,9 @@ func (w *World) platformUnder(m *Mario, prevBottom float64) Platform {
 			continue
 		}
 		b := p.base()
+		if l, ok := e.(*Lift); ok && l.Gone() {
+			continue
+		}
 		if b.Dead || m.Right() <= b.X || m.X >= b.Right() {
 			continue
 		}
