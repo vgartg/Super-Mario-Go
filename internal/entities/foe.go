@@ -26,8 +26,12 @@ func (f *foe) Knock(dir float64, by Cause) bool {
 // tumble throws the body off the screen.
 func (f *foe) tumble(dir float64) {
 	f.Dead = true
+	name := f.skin
+	if f.corpse != "" {
+		name += "/" + f.corpse
+	}
 	f.w.emit(particle{
-		kind: f.skin + "/" + f.corpse, upside: true,
+		kind: name, upside: true,
 		x: f.X - 1, y: f.Bottom() - tile, vx: dir * 1.2, vy: -4, g: 0.25, life: 120,
 	})
 	f.w.Play("kick")

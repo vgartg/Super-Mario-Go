@@ -28,6 +28,7 @@ const (
 	stVine
 	stFlag
 	stCastle
+	stAxe
 	stDone
 	stDying
 )
@@ -167,6 +168,8 @@ func (m *Mario) Update(dt float64) {
 		m.updateVine(dt)
 	case stFlag, stCastle:
 		m.updateFlag(dt)
+	case stAxe:
+		m.updateAxe(dt)
 	case stDone:
 		m.w.finish()
 	}
