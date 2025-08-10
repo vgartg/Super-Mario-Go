@@ -426,7 +426,7 @@ func (w *World) meet(m *Mario, en Enemy) {
 
 // bounceOff makes two walkers turn away from each other.
 func bounceOff(a, b *Base) {
-	if a.VX == 0 && b.VX == 0 || a.VY < 0 || b.VY < 0 {
+	if !a.Ground || !b.Ground || a.VX == 0 && b.VX == 0 {
 		return
 	}
 	if a.X > b.X {
