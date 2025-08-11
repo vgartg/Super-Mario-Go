@@ -242,9 +242,10 @@ func (b book) variants() {
 	swap("cheep/", "cheep_gray/", "R>D")
 	swap("bowser/", "bowser_dark/", "G>D,g>L,S>P")
 	swap("bowser/", "bowser_ice/", "G>U,g>C,S>V")
+	b["bullet_dark"] = b.must("bullet").recolor("K>D")
 	for i := 1; i <= 4; i++ {
 		if i == 1 {
-			b["hammer1"] = b.must("hammer")
+			b["hammer1"] = b.must("hammer").recolor("K>D")
 			continue
 		}
 		b.derive([]string{"rot", fmt.Sprintf("hammer%d", i), fmt.Sprintf("hammer%d", i-1)})
@@ -262,6 +263,7 @@ type tileset struct {
 
 var tilesets = []tileset{
 	{"overworld", "", nil},
+	{"night", "", map[string]string{"cannon_top": "K>D,L>W", "cannon_base": "K>D,L>W"}},
 	{"underground", "B>U,P>C,H>U", map[string]string{"used": "B>U", "q1": "", "q2": "", "q3": "", "coral": "", "castlebridge": ""}},
 	{"castle", "B>D,P>L", map[string]string{"q1": "", "q2": "", "q3": "", "used": "B>D", "castlebridge": "", "ground": "B>D,P>W"}},
 	{"underwater", "", map[string]string{"ground": "B>G,P>l", "brick1": "B>G,P>l", "brick2": "B>G,P>l", "hard": "B>G,P>l"}},
@@ -716,10 +718,10 @@ func (b book) scenery() {
 	}
 	b["bg/fence"] = fence
 	b["bg/fence_white"] = fence.recolor("S>W,B>V")
-	for _, ts := range []string{"overworld", "snow", "desert", "forest", "cave", "sky", "castle"} {
+	for _, ts := range []string{"overworld", "night", "snow", "desert", "forest", "cave", "sky", "castle"} {
 		br := b["tile/"+ts+"/brick2"]
 		c, d := castle(br, false), castle(br, true)
-		if ts != "overworld" {
+		if ts != "overworld" && ts != "night" {
 			c, d = c.recolor("P>W"), d.recolor("P>W")
 		}
 		b["bg/castle_"+ts] = c
