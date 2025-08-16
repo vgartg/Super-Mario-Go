@@ -50,7 +50,7 @@ type cell struct{ area, x, y int }
 // furthest state reached, which helps to see where a level is broken.
 func Solve(start *entities.World, o Options) (Run, *entities.World) {
 	if o.Beam == 0 {
-		o.Beam = 48
+		o.Beam = 100
 	}
 	if o.Steps == 0 {
 		o.Steps = 700
@@ -97,6 +97,9 @@ func Solve(start *entities.World, o Options) (Run, *entities.World) {
 				c.dist = d
 				at := cell{c.w.AreaIndex(), int(m.X) / 16, int(m.Y) / 16}
 				c.score = d + math.Min(float64(visits[at])*0.35, 400) - math.Abs(m.VX)*4 - float64(c.w.Power)*10
+				if c.w.Busy() {
+					c.score = d - 1000
+				}
 				if d < best.score {
 					best = &node{w: c.w, score: d}
 				}
@@ -104,15 +107,33 @@ func Solve(start *entities.World, o Options) (Run, *entities.World) {
 			}
 		}
 		sort.SliceStable(next, func(i, j int) bool { return next[i].score < next[j].score })
-		if len(next) > o.Beam {
-			next = next[:o.Beam]
-		}
+		next = trim(next, o.Beam)
 		for _, n := range next {
 			visits[cell{n.w.AreaIndex(), int(n.w.Mario.X) / 16, int(n.w.Mario.Y) / 16}]++
 		}
 		beam = next
 	}
 	return nil, best.w
+}
+
+// trim keeps the best states. Half of the places are for states standing on
+// something: jumping into a pit looks like progress right until the end.
+func trim(ns []*node, limit int) []*node {
+	if len(ns) <= limit {
+		return ns
+	}
+	var ground, air []*node
+	for _, n := range ns {
+		if n.w.Mario.Ground {
+			ground = append(ground, n)
+		} else {
+			air = append(air, n)
+		}
+	}
+	g := min(len(ground), limit/2)
+	a := min(len(air), limit-g)
+	g = min(len(ground), limit-a)
+	return append(ground[:g:g], air[:a]...)
 }
 
 // advance plays one macro step on a copy of the world.
