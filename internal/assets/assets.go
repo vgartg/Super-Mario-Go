@@ -64,6 +64,23 @@ func Load() (*Atlas, error) {
 	return a, nil
 }
 
+// Sounds returns the embedded WAV files by name.
+func Sounds() (map[string][]byte, error) {
+	files, err := data.ReadDir("data/sfx")
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string][]byte, len(files))
+	for _, f := range files {
+		b, err := data.ReadFile("data/sfx/" + f.Name())
+		if err != nil {
+			return nil, err
+		}
+		out[strings.TrimSuffix(f.Name(), ".wav")] = b
+	}
+	return out, nil
+}
+
 // Size returns the dimensions of a sprite, or zeros if there is none.
 func (a *Atlas) Size(name string) (w, h int) {
 	if img := a.img[name]; img != nil {

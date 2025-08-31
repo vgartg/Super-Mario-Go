@@ -1,4 +1,4 @@
-// Command gen_assets renders every sprite sheet used by the game.
+// Command gen_assets renders every sprite sheet and sound effect used by the game.
 //
 //	go run ./tools
 //
@@ -20,6 +20,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"mario/internal/audio/synth"
 )
 
 //go:embed art/*.txt
@@ -950,4 +952,27 @@ func main() {
 	if err := b.write(); err != nil {
 		log.Fatal(err)
 	}
+	if err := sounds(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// sounds writes the effects as WAV files. Music is rendered at start-up, it
+// would take megabytes otherwise.
+func sounds() error {
+	if err := os.MkdirAll(filepath.Join(outDir, "sfx"), 0o755); err != nil {
+		return err
+	}
+	all := synth.SFX()
+	for name, buf := range all {
+		err := writeFile("sfx/"+name+".wav", func(f *os.File) error {
+			_, err := f.Write(synth.WAV(buf))
+			return err
+		})
+		if err != nil {
+			return err
+		}
+	}
+	fmt.Printf("%d sounds\n", len(all))
+	return nil
 }
