@@ -5,6 +5,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"mario/internal/assets"
+	"mario/internal/audio"
 	"mario/internal/engine"
 	"mario/internal/entities"
 	"mario/internal/level"
@@ -16,6 +17,7 @@ type Play struct {
 	atlas *assets.Atlas
 	input *engine.Input
 	world *entities.World
+	sound *audio.Player
 }
 
 // NewPlay loads a stage and starts it.
@@ -28,7 +30,16 @@ func NewPlay(world, stage int) (*Play, error) {
 	if err != nil {
 		return nil, err
 	}
+	files, err := assets.Sounds()
+	if err != nil {
+		return nil, err
+	}
+	sound, err := audio.New(files)
+	if err != nil {
+		return nil, err
+	}
 	return &Play{
+		sound: sound,
 		atlas: atlas,
 		input: engine.NewInput(),
 		world: entities.NewWorld(l, entities.Session{Lives: 3}, nil),
@@ -38,6 +49,11 @@ func NewPlay(world, stage int) (*Play, error) {
 func (p *Play) Update(dt float64) {
 	p.input.Poll()
 	p.world.Update(p.input.Held, dt)
+	for _, s := range p.world.Sounds {
+		p.sound.Play(s)
+	}
+	p.world.Sounds = p.world.Sounds[:0]
+	p.sound.Music(p.world.Area().Music, p.world.Time <= 100)
 	if p.world.Result != entities.Running {
 		p.world = entities.NewWorld(p.world.Level, entities.Session{Lives: 3}, nil)
 	}
