@@ -294,6 +294,27 @@ func (w *World) AddCoin() {
 	}
 }
 
+// Music is the track that fits the moment, or "" for silence.
+func (w *World) Music() string {
+	m := &w.Mario
+	switch m.state {
+	case stDying, stFlag, stCastle, stAxe, stDone:
+		return ""
+	}
+	if m.Star > 0 {
+		return "star"
+	}
+	for _, e := range w.zone().ents {
+		if b, ok := e.(*Bowser); ok && !b.Dead && b.X < w.Cam.X+engine.ScreenW {
+			return "boss"
+		}
+	}
+	return w.Segment(engine.TileAt(m.X)).Music
+}
+
+// Leaving is true once the level is won and Mario has walked out of sight.
+func (w *World) Leaving() bool { return w.Mario.state == stDone && w.Time == 0 }
+
 // Underwater reports whether Mario swims here.
 func (w *World) Underwater() bool { return w.Area().Water }
 

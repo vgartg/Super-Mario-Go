@@ -138,6 +138,20 @@ func (c *Canvas) Text(s string, x, y float64) {
 	}
 }
 
+// TextTint is Text in another colour.
+func (c *Canvas) TextTint(s string, x, y float64, col color.RGBA) {
+	for i, r := range strings.ToUpper(s) {
+		img := c.Atlas.img["font/"+string(r)]
+		if img == nil {
+			continue
+		}
+		op := &ebiten.DrawImageOptions{}
+		op.GeoM.Translate(floor(x-c.OX)+float64(i*8), floor(y-c.OY))
+		op.ColorScale.ScaleWithColor(col)
+		c.Target.DrawImage(img, op)
+	}
+}
+
 func floor(v float64) float64 {
 	i := float64(int(v))
 	if v < i {

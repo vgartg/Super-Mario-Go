@@ -36,6 +36,7 @@ var Actions = []struct {
 type Input struct {
 	Keys       map[Buttons][]ebiten.Key
 	Custom     map[Buttons]ebiten.Key // replaces the defaults when set
+	Source     func() Buttons         // replaces the devices, for tests and demos
 	Held, prev Buttons
 	pads       []ebiten.GamepadID
 }
@@ -59,6 +60,10 @@ func NewInput() *Input {
 // Poll reads the devices. Call it once per frame.
 func (in *Input) Poll() {
 	in.prev, in.Held = in.Held, 0
+	if in.Source != nil {
+		in.Held = in.Source()
+		return
+	}
 	for btn, keys := range in.Keys {
 		if k, ok := in.Custom[btn]; ok {
 			if ebiten.IsKeyPressed(k) {
