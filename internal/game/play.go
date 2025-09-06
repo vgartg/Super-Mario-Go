@@ -1,66 +1,184 @@
-// Package game glues the simulation, the screens and the devices together.
 package game
 
 import (
+	"fmt"
+	"math"
+
 	"github.com/hajimehoshi/ebiten/v2"
 
-	"mario/internal/assets"
-	"mario/internal/audio"
 	"mario/internal/engine"
 	"mario/internal/entities"
 	"mario/internal/level"
-	"mario/levels"
+	"mario/internal/ui"
 )
 
-// Play is the scene that runs a level.
-type Play struct {
-	atlas *assets.Atlas
-	input *engine.Input
-	world *entities.World
-	sound *audio.Player
+// card is the black screen before a level.
+type card struct {
+	*App
+	stage   *level.Level
+	session entities.Session
+	from    *entities.Spot
+	clock   int
 }
 
-// NewPlay loads a stage and starts it.
-func NewPlay(world, stage int) (*Play, error) {
-	atlas, err := assets.Load()
-	if err != nil {
-		return nil, err
-	}
-	l, err := level.Load(levels.FS, world, stage)
-	if err != nil {
-		return nil, err
-	}
-	files, err := assets.Sounds()
-	if err != nil {
-		return nil, err
-	}
-	sound, err := audio.New(files)
-	if err != nil {
-		return nil, err
-	}
-	return &Play{
-		sound: sound,
-		atlas: atlas,
-		input: engine.NewInput(),
-		world: entities.NewWorld(l, entities.Session{Lives: 3}, nil),
-	}, nil
+func newCard(a *App, l *level.Level, s entities.Session, from *entities.Spot) *card {
+	return &card{App: a, stage: l, session: s, from: from}
 }
 
-func (p *Play) Update(dt float64) {
+func (k *card) Update(float64) {
+	k.input.Poll()
+	k.sound.Music("", false)
+	k.clock++
+	wait := 110
+	if k.stage.Stage == 1 {
+		wait = 160
+	}
+	if k.clock > wait || k.clock > 20 && k.input.Pressed(engine.BtnStart|engine.BtnJump) {
+		k.Switch(newPlay(k.App, k.stage, k.session, k.from))
+	}
+}
+
+func (k *card) Draw(screen *ebiten.Image) {
+	c := k.canvas(screen)
+	screen.Fill(ui.Black)
+	ui.Center(c, fmt.Sprintf("WORLD %s", k.stage.Name), 88, ui.White)
+	if k.stage.Stage == 1 && k.stage.World < len(worldNames) {
+		ui.Center(c, worldNames[k.stage.World], 64, ui.Yellow)
+	}
+	name := "mario/small/idle"
+	y := 112.0
+	switch k.session.Power {
+	case entities.Big:
+		name, y = "mario/big/idle", 104
+	case entities.Fire:
+		name, y = "mario/fire/idle", 104
+	}
+	c.Sprite(name, 98, y, engine.DrawOpts{})
+	c.Text(fmt.Sprintf("x %2d", k.session.Lives), 124, 120)
+	if k.from != nil {
+		ui.Center(c, "CHECKPOINT", 148, ui.Gray)
+	}
+}
+
+// play runs a level.
+type play struct {
+	*App
+	world  *entities.World
+	paused bool
+	menu   ui.Menu
+	open   int // frames since the start, for the opening iris
+	close  int // frames since the result, for the closing one
+	frame  int
+}
+
+func newPlay(a *App, l *level.Level, s entities.Session, from *entities.Spot) *play {
+	p := &play{App: a, world: entities.NewWorld(l, s, from)}
+	p.world.Hints = a.save.Settings.Hints
+	p.menu = ui.Menu{Beep: a.sound.Play, Items: []ui.Item{
+		{Label: "RESUME", Pick: p.resume},
+		{Label: "QUIT TO MENU", Pick: p.quit},
+	}}
+	return p
+}
+
+func (p *play) resume() {
+	p.paused = false
+	p.sound.Pause(false)
+}
+
+func (p *play) quit() {
+	p.sound.Pause(false)
+	p.sound.Music("", false)
+	p.store()
+	p.Switch(newTitle(p.App))
+}
+
+const irisTime = 32
+
+func (p *play) Update(dt float64) {
 	p.input.Poll()
-	p.world.Update(p.input.Held, dt)
-	for _, s := range p.world.Sounds {
+	p.frame++
+	if p.paused {
+		switch {
+		case p.input.Pressed(engine.BtnBack):
+			p.quit()
+		case p.input.Pressed(engine.BtnStart) && p.menu.Cursor == 0:
+			p.resume()
+			p.sound.Play("pause")
+		default:
+			p.menu.Update(p.input)
+		}
+		return
+	}
+	if p.input.Pressed(engine.BtnStart) || p.input.Pressed(engine.BtnBack) {
+		p.paused, p.menu.Cursor = true, 0
+		p.sound.Pause(true)
+		p.sound.Play("pause")
+		return
+	}
+	p.open++
+	w := p.world
+	w.Update(p.input.Held, dt)
+	for _, s := range w.Sounds {
 		p.sound.Play(s)
 	}
-	p.world.Sounds = p.world.Sounds[:0]
-	p.sound.Music(p.world.Area().Music, p.world.Time <= 100)
-	if p.world.Result != entities.Running {
-		p.world = entities.NewWorld(p.world.Level, entities.Session{Lives: 3}, nil)
+	w.Sounds = w.Sounds[:0]
+	p.sound.Music(w.Music(), w.Time <= 100 && !w.Endless)
+	if w.Result != entities.Running {
+		if p.close++; p.close > irisTime {
+			p.finish()
+		}
 	}
 }
 
-func (p *Play) Draw(screen *ebiten.Image) {
-	screen.Fill(p.world.Sky())
-	ox, oy := p.world.Cam.Offset(p.world.Frame)
-	p.world.Draw(&assets.Canvas{Atlas: p.atlas, Target: screen, OX: ox, OY: oy})
+// finish decides where to go once the level is over.
+func (p *play) finish() {
+	w := p.world
+	s := w.Session
+	switch w.Result {
+	case entities.Cleared:
+		p.next(w.Level.World, w.Level.Stage, s)
+	case entities.Warped:
+		p.startStage(w.WarpTo, 1, s, nil)
+	case entities.Died:
+		s.Lives--
+		p.save.Best = max(p.save.Best, s.Score)
+		if s.Lives > 0 {
+			p.startStage(w.Level.World, w.Level.Stage, s, w.Mid)
+			return
+		}
+		p.Switch(newGameOver(p.App, w.Level, s))
+	}
+}
+
+func (p *play) Draw(screen *ebiten.Image) {
+	w := p.world
+	screen.Fill(w.Sky())
+	c := p.canvas(screen)
+	c.OX, c.OY = w.Cam.Offset(w.Frame)
+	w.Draw(c)
+	c.OX, c.OY = 0, 0
+	mx, my := w.Mario.CX()-w.Cam.X, w.Mario.CY()
+	switch {
+	case p.close > 0:
+		ui.Iris(screen, mx, my, 280*(1-float64(p.close)/irisTime))
+	case p.open < irisTime:
+		ui.Iris(screen, mx, my, 280*math.Pow(float64(p.open)/irisTime, 1.5))
+	}
+	name := w.Level.Name
+	ui.HUD(c, w, name, p.frame)
+	if w.Hint != "" {
+		width := float64(len(w.Hint)*8 + 12)
+		ui.Box(c, (engine.ScreenW-width)/2, 40, width, 18)
+		ui.Center(c, w.Hint, 45, ui.White)
+	}
+	for i, ln := range w.Message {
+		ui.Center(c, ln, 80+float64(i)*14, ui.White)
+	}
+	if p.paused {
+		ui.Shade(c, 110)
+		ui.Box(c, 60, 84, 136, 72)
+		ui.Center(c, "PAUSE", 94, ui.Yellow)
+		p.menu.Draw(c, 84, 116, 16)
+	}
 }
