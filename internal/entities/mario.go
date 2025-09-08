@@ -412,7 +412,11 @@ func (m *Mario) move(dt float64) {
 		m.X = w.Cam.X
 		m.VX = math.Max(m.VX, 0)
 	}
-	if edge := float64(w.Width()*tile) - m.W; m.X > edge {
+	edge := float64(w.Width()*tile) - m.W
+	if m.state == stNormal {
+		edge = math.Min(edge, w.Cam.X+engine.ScreenW-m.W)
+	}
+	if m.X > edge {
 		m.X, m.VX = edge, 0
 	}
 	if m.VY < 0 {

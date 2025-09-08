@@ -179,7 +179,11 @@ func (b *Bowser) Update(dt float64) {
 		b.mouth = 30
 		b.breathe()
 	}
-	if b.hammer && b.Age%9 == 0 && b.Age/90%2 == 0 {
+	pace := 9
+	if b.boss {
+		pace = 15 // he has enough other tricks
+	}
+	if b.hammer && b.Age%pace == 0 && b.Age/90%2 == 0 {
 		w.throwHammer(b.CX(), b.Y, b.Dir*(0.9+w.rand()*0.8))
 	}
 }

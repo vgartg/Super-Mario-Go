@@ -318,19 +318,19 @@ func (w *World) Leaving() bool { return w.Mario.state == stDone && w.Time == 0 }
 // Underwater reports whether Mario swims here.
 func (w *World) Underwater() bool { return w.Area().Water }
 
-// Locked reports whether some door on this level is still closed.
-func (w *World) Locked() bool {
+// Locked counts the doors that are still closed.
+func (w *World) Locked() (n int) {
 	for _, z := range w.zones {
 		if !z.ready {
 			continue
 		}
 		for _, t := range z.tiles {
 			if t == level.DoorLock {
-				return true
+				n++
 			}
 		}
 	}
-	return false
+	return n
 }
 
 // Busy is true while a cutscene is playing and pausing makes no sense.
@@ -382,9 +382,39 @@ func (w *World) Update(in engine.Buttons, dt float64) {
 	if w.cur != area {
 		return
 	}
-	w.Cam.Follow(m.X)
+	w.Cam.Follow(math.Min(m.X, w.keyHold()))
 	w.spawnAhead()
 	w.sweep()
+}
+
+// keyHold keeps an uncollected key on the screen: the camera never goes back,
+// so running past it would leave Mario locked in front of a door.
+func (w *World) keyHold() float64 {
+	hold := math.Inf(1)
+	for _, e := range w.zone().ents {
+		switch k := e.(type) {
+		case *Item:
+			if k.kind == "key" && !k.Dead {
+				hold = math.Min(hold, k.X+4*tile)
+			}
+		case *MiniBoss:
+			if k.key && !k.Dead {
+				hold = math.Min(hold, k.home+2*tile)
+			}
+		}
+	}
+	return hold
+}
+
+// Guard finds a boss that holds a key: where it is and how much health it has
+// left, or zeros if there is none.
+func (w *World) Guard() (x float64, hp int) {
+	for _, e := range w.zone().ents {
+		if b, ok := e.(*MiniBoss); ok && b.key && !b.Dead {
+			return b.CX(), b.hp
+		}
+	}
+	return 0, 0
 }
 
 // tick runs the level clock: one unit is 24 frames, as on the NES.

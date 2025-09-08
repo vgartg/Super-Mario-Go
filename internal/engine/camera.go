@@ -12,9 +12,13 @@ type Camera struct {
 // anchor is where on the screen the player ends up while running.
 const anchor = 112
 
+// maxScroll smooths out the jump after the camera was held back.
+const maxScroll = 4
+
 // Follow scrolls towards a player at world position px.
 func (c *Camera) Follow(px float64) {
-	c.X = math.Max(c.X, math.Min(px-anchor, c.Limit))
+	want := math.Min(math.Min(px-anchor, c.Limit), c.X+maxScroll)
+	c.X = math.Max(c.X, want)
 	c.X = math.Max(c.X, 0)
 	if c.Shake > 0 {
 		c.Shake = math.Max(0, c.Shake-0.15)
