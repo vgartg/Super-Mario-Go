@@ -18,7 +18,7 @@ var skies = map[string]color.RGBA{
 	"underground": rgb(0x000000),
 	"castle":      rgb(0x000000),
 	"underwater":  rgb(0x0078F8),
-	"desert":      rgb(0xF8D878),
+	"desert":      rgb(0x6888FC),
 	"snow":        rgb(0x3CBCFC),
 	"forest":      rgb(0x3CBCFC),
 	"cave":        rgb(0x000000),
@@ -67,8 +67,8 @@ var scenery = map[string][]decor{
 		decor{"bg/tree", 18, -56, 0}, decor{"bg/pine_small", 23, -32, 0}, decor{"bg/tree", 30, -56, 0},
 		decor{"bg/bush2", 35, -16, 0}, decor{"bg/pine_big", 43, -48, 0}),
 	"cave": {
-		{"bg/stalactite", 4, 32, 0.4}, {"bg/stalactite", 9, 28, 0.4}, {"bg/stalactite", 17, 32, 0.4},
-		{"bg/stalactite", 26, 26, 0.4}, {"bg/stalactite", 33, 32, 0.4}, {"bg/stalactite", 41, 30, 0.4},
+		{"bg/stalactite", 4, 64, 0}, {"bg/stalactite", 9, 64, 0}, {"bg/stalactite", 17, 64, 0},
+		{"bg/stalactite", 26, 64, 0}, {"bg/stalactite", 33, 64, 0}, {"bg/stalactite", 41, 64, 0},
 	},
 	"sky": append(clouds(""),
 		decor{"bg/cloud2", 3, 120, 0.4}, decor{"bg/cloud1", 14, 160, 0.4},
@@ -111,6 +111,7 @@ func (w *World) Draw(c engine.Canvas) {
 	for i := range w.fx {
 		w.fx[i].draw(c)
 	}
+	w.drawWeather(c)
 	w.drawWarpText(c)
 }
 
@@ -126,6 +127,9 @@ func (w *World) drawDecor(c engine.Canvas, x0 int) {
 				continue
 			}
 			y := d.y
+			if d.sprite == "bg/stalactite" && (!w.Solid(tx, 3) || w.Solid(tx, 4)) {
+				continue // nothing to hang from
+			}
 			if y < 0 {
 				if d.drift == 0 && !w.flatAt(tx, d.sprite) {
 					continue
@@ -168,7 +172,7 @@ func (w *World) drawTile(c engine.Canvas, set string, tx, ty int) {
 	blink := [...]int{1, 1, 1, 2, 3, 2}[w.Frame/8%6]
 	switch {
 	case t == level.Ground:
-		if w.At(tx, ty-1) != level.Ground {
+		if !level.IsSolid(w.At(tx, ty-1)) {
 			name = "ground_top"
 		}
 	case level.IsBrick(t):
