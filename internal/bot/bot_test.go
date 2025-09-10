@@ -34,7 +34,11 @@ func TestEveryLevelCanBeFinished(t *testing.T) {
 					}
 				}
 			}
-			run, end := Solve(entities.NewWorld(l, entities.Session{Lives: 3}, nil), Options{})
+			start := entities.NewWorld(l, entities.Session{Lives: 3}, nil)
+			run, end := Solve(start, Options{})
+			if run == nil {
+				run, end = Solve(start, Options{Beam: 400}) // think harder
+			}
 			if run == nil {
 				t.Fatalf("stuck in area %d near tile %.0f,%.0f", end.AreaIndex(), end.Mario.X/16, end.Mario.Y/16)
 			}

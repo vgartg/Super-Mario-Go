@@ -169,10 +169,13 @@ func unwind(n *node) Run {
 	return out
 }
 
-// field is the walking distance to the exit from every tile, ignoring gravity.
+// field holds walking distances, ignoring gravity. A level with keys is a chain
+// of goals: first key, second key, ..., exit. There is one map per goal, and
+// every map includes the way that is left after it.
 type field struct {
-	locked, open [][]int32 // before and after the key is found
-	doors        []level.Entity
+	maps  [][][]int32 // goal, area, tile
+	extra []int       // distance from each goal to the exit
+	doors int
 }
 
 const far = 1 << 20
@@ -180,12 +183,17 @@ const far = 1 << 20
 func newField(w *entities.World) *field {
 	areas := w.Level.Areas()
 	var keys, exits []cell
+	f := &field{}
 	for i, a := range areas {
 		for _, e := range a.Entities {
 			c := cell{i, int(e.X), int(e.Y)}
 			switch e.Type {
 			case "key":
 				keys = append(keys, c)
+			case "miniboss":
+				if e.Arg == "key" {
+					keys = append(keys, c)
+				}
 			case "flag", "axe":
 				exits = append(exits, c)
 				for y := range int(e.Y) {
@@ -195,22 +203,41 @@ func newField(w *entities.World) *field {
 				}
 			}
 		}
+		for _, t := range a.Flat() {
+			if t == level.DoorLock {
+				f.doors++
+			}
+		}
 	}
-	f := &field{open: flood(areas, exits, true)}
-	if len(keys) > 0 {
-		f.locked = flood(areas, keys, false)
-		// Add the way from the key to the exit so that values keep falling.
-		extra := f.open[keys[0].area][keys[0].x*level.Height+keys[0].y]
-		for _, z := range f.locked {
-			for i := range z {
-				z[i] += extra
+	f.maps = make([][][]int32, len(keys)+1)
+	f.extra = make([]int, len(keys)+1)
+	f.maps[len(keys)] = flood(areas, exits, 1<<30)
+	for i := len(keys) - 1; i >= 0; i-- {
+		k := keys[i]
+		rest := f.maps[i+1][k.area][k.x*level.Height+k.y]
+		f.extra[i] = int(rest)
+		f.maps[i] = flood(areas, []cell{k}, k.x)
+		for _, z := range f.maps[i] {
+			for j := range z {
+				z[j] += rest
 			}
 		}
 	}
 	return f
 }
 
-func flood(areas []*level.Area, goals []cell, doorsOpen bool) [][]int32 {
+// goal picks the map for the current state of keys and doors.
+func (f *field) goal(w *entities.World) int {
+	last := len(f.maps) - 1
+	closed := w.Locked()
+	if closed == 0 {
+		return last
+	}
+	return min(last, f.doors-closed+w.Mario.Keys)
+}
+
+// flood measures the way to the nearest goal. Doors left of openTo are passable.
+func flood(areas []*level.Area, goals []cell, openTo int) [][]int32 {
 	dist := make([][]int32, len(areas))
 	pass := make([][]bool, len(areas))
 	for i, a := range areas {
@@ -219,7 +246,7 @@ func flood(areas []*level.Area, goals []cell, doorsOpen bool) [][]int32 {
 		for j, t := range a.Flat() {
 			dist[i][j] = far
 			door := t == level.DoorTop || t == level.DoorLock
-			pass[i][j] = !level.IsSolid(t) || door && doorsOpen || t == level.Brick
+			pass[i][j] = !level.IsSolid(t) || door && j/level.Height < openTo || t == level.Brick
 		}
 		for _, s := range a.Secrets {
 			if s.Type == "loop" {
@@ -275,11 +302,12 @@ func flood(areas []*level.Area, goals []cell, doorsOpen bool) [][]int32 {
 
 func (f *field) at(w *entities.World) float64 {
 	m := &w.Mario
-	z := f.open
-	if f.locked != nil && m.Keys == 0 && w.Locked() {
-		z = f.locked
+	goal := f.goal(w)
+	if x, hp := w.Guard(); hp > 0 && goal < len(f.maps)-1 && m.Keys == 0 {
+		// Hang around the boss, every stomp counts as progress.
+		return float64(f.extra[goal]*engine.Tile+hp*80) + math.Abs(m.CX()-x)/4
 	}
-	g := z[w.AreaIndex()]
+	g := f.maps[goal][w.AreaIndex()]
 	tx, ty := engine.TileAt(m.CX()), engine.TileAt(m.Bottom()-1)
 	ty = max(0, min(ty, level.Height-1))
 	tx = max(0, min(tx, len(g)/level.Height-1))
