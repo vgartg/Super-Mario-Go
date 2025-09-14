@@ -45,6 +45,7 @@ func newTitle(a *App) *title {
 		{Label: "NEW GAME", Pick: func() { a.startStage(1, 1, newSession(), nil) }},
 		{Label: "CONTINUE", Off: a.save.Current == nil, Pick: t.resume},
 		{Label: "WORLD SELECT", Pick: func() { a.Switch(newWorldSelect(a)) }},
+		{Label: "ENDLESS RUN", Pick: func() { a.Switch(newEndless(a)) }},
 		{Label: "SETTINGS", Pick: func() { a.Switch(newSettings(a)) }},
 	}}
 	if a.save.Current != nil {
@@ -148,7 +149,7 @@ func (t *title) Draw(screen *ebiten.Image) {
 			ui.Center(c, "PRESS ENTER", 136, ui.White)
 		}
 	} else {
-		t.menu.Draw(c, 84, 118, 13)
+		t.menu.Draw(c, 84, 114, 13)
 	}
 	ui.Center(c, fmt.Sprintf("TOP %06d", t.save.Best), 190, ui.White)
 	c.TextTint(version.Version, 4, 228, ui.White)

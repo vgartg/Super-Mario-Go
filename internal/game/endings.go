@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"math"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -53,6 +54,63 @@ func (g *gameOver) Draw(screen *ebiten.Image) {
 	if g.clock > 40 {
 		g.menu.Draw(c, 100, 136, 18)
 	}
+}
+
+// scores is the endless leaderboard, shown after every run.
+type scores struct {
+	*App
+	menu            ui.Menu
+	distance, total int
+	place           int
+	clock           int
+}
+
+// distancePoints is what every tile of an endless run is worth.
+const distancePoints = 10
+
+func newScores(a *App, distance, score int) *scores {
+	s := &scores{App: a, distance: distance, total: score + distance*distancePoints}
+	s.place = a.save.AddRecord(distance, s.total, time.Now())
+	a.store()
+	s.menu = ui.Menu{Beep: a.sound.Play, Items: []ui.Item{
+		{Label: "RUN AGAIN", Pick: func() { a.Switch(newEndless(a)) }},
+		{Label: "MENU", Pick: func() { a.Switch(newTitle(a)) }},
+	}}
+	return s
+}
+
+func (s *scores) Update(float64) {
+	s.input.Poll()
+	s.sound.Music("", false)
+	if s.clock++; s.clock == 20 && s.place == 1 {
+		s.sound.Play("1up")
+	}
+	if s.input.Pressed(engine.BtnBack) {
+		s.Switch(newTitle(s.App))
+		return
+	}
+	if s.clock > 30 {
+		s.menu.Update(s.input)
+	}
+}
+
+func (s *scores) Draw(screen *ebiten.Image) {
+	c := s.canvas(screen)
+	screen.Fill(ui.Black)
+	head := "RUN OVER"
+	if s.place == 1 && s.clock/12%2 == 0 {
+		head = "NEW RECORD!"
+	}
+	ui.Center(c, head, 16, ui.Yellow)
+	ui.Center(c, fmt.Sprintf("%d TILES  %06d", s.distance, s.total), 32, ui.White)
+	for i, r := range s.save.Endless {
+		col := ui.Gray
+		if i+1 == s.place {
+			col = ui.White
+		}
+		c.TextTint(fmt.Sprintf("%2d %06d %5d %s", i+1, r.Score, r.Distance, r.Date), 20, 56+float64(i)*12, col)
+	}
+	s.menu.Draw(c, 88, 192, 16)
 }
 
 // win is the ending of the whole game.

@@ -3,9 +3,11 @@ package game
 import (
 	"fmt"
 	"math"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"mario/internal/endless"
 	"mario/internal/engine"
 	"mario/internal/entities"
 	"mario/internal/level"
@@ -69,6 +71,17 @@ type play struct {
 	open   int // frames since the start, for the opening iris
 	close  int // frames since the result, for the closing one
 	frame  int
+	road   *endless.Gen // set in the endless mode
+}
+
+// newEndless starts a run on a fresh random road.
+func newEndless(a *App) *play {
+	g := endless.New(uint64(time.Now().UnixNano()))
+	p := newPlay(a, g.Start(), entities.Session{Lives: 1}, nil)
+	p.world.Endless = true
+	p.road = g
+	g.Feed(p.world)
+	return p
 }
 
 func newPlay(a *App, l *level.Level, s entities.Session, from *entities.Spot) *play {
@@ -119,6 +132,9 @@ func (p *play) Update(dt float64) {
 	p.open++
 	w := p.world
 	w.Update(p.input.Held, dt)
+	if p.road != nil {
+		p.road.Feed(w)
+	}
 	for _, s := range w.Sounds {
 		p.sound.Play(s)
 	}
@@ -135,6 +151,10 @@ func (p *play) Update(dt float64) {
 func (p *play) finish() {
 	w := p.world
 	s := w.Session
+	if p.road != nil {
+		p.Switch(newScores(p.App, int(w.Mario.X)/engine.Tile, s.Score))
+		return
+	}
 	switch w.Result {
 	case entities.Cleared:
 		p.next(w.Level.World, w.Level.Stage, s)
