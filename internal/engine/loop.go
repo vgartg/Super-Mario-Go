@@ -19,6 +19,9 @@ func NewLoop(first Scene) *Loop { return &Loop{scene: first} }
 // Switch replaces the current scene.
 func (l *Loop) Switch(s Scene) { l.scene = s }
 
+// Scene returns the current scene.
+func (l *Loop) Scene() Scene { return l.scene }
+
 // Quit closes the window at the end of the current frame.
 func (l *Loop) Quit() { l.quit = true }
 

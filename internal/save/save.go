@@ -57,6 +57,9 @@ type Data struct {
 	path string
 }
 
+// Path is where the data is stored.
+func (d *Data) Path() string { return d.path }
+
 const maxRecords = 10
 
 // New returns the state of a fresh install.
