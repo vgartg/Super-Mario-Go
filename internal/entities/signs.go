@@ -21,7 +21,7 @@ var hints = map[string]string{
 	"jump":   "HOLD SPACE TO JUMP HIGHER",
 	"block":  "HIT ? BLOCKS FROM BELOW",
 	"run":    "HOLD SHIFT TO RUN",
-	"pipe":   "SOME PIPES: STAND AND PRESS DOWN",
+	"pipe":   "PRESS DOWN ON THIS PIPE",
 	"key":    "FIND THE KEY TO OPEN THE DOOR",
 	"ice":    "ICE IS SLIPPERY. BRAKE EARLY",
 	"wind":   "THE WIND PUSHES YOU IN GUSTS",

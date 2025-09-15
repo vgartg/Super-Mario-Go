@@ -591,10 +591,11 @@ func (m *Mario) Die() {
 
 func (m *Mario) updateDying(dt float64) {
 	m.clock++
-	if m.clock == 30 {
+	pit := m.Y > engine.ScreenH
+	if m.clock == 30 && !pit {
 		m.VY = -5
 	}
-	if m.clock > 30 {
+	if m.clock > 30 && !(pit && m.VY == 0) {
 		m.VY = math.Min(m.VY+0.16*dt, 4)
 		m.Y += m.VY * dt
 	}
@@ -743,9 +744,6 @@ func (m *Mario) pose() string {
 
 // Draw implements engine.Drawable.
 func (m *Mario) Draw(c engine.Canvas) {
-	if m.morph > 0 {
-		m.morph--
-	}
 	if m.state == stDone || m.Safe > 0 && m.w.Frame/3%2 == 0 && m.morph == 0 {
 		return
 	}

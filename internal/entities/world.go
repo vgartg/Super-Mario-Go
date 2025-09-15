@@ -346,6 +346,9 @@ func (w *World) Update(in engine.Buttons, dt float64) {
 	w.Hint = ""
 	m := &w.Mario
 	m.input(in)
+	if m.morph > 0 {
+		m.morph--
+	}
 	if w.freeze > 0 {
 		w.freeze--
 		return
