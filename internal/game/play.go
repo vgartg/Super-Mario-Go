@@ -193,7 +193,7 @@ func (p *play) Draw(screen *ebiten.Image) {
 		ui.Center(c, w.Hint, 45, ui.White)
 	}
 	for i, ln := range w.Message {
-		ui.Center(c, ln, 80+float64(i)*14, ui.White)
+		ui.Center(c, ln, 92+float64(i)*13, ui.White)
 	}
 	if p.paused {
 		ui.Shade(c, 110)

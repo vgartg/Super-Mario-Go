@@ -234,7 +234,7 @@ func (b book) variants() {
 	}
 	swap("koopa/", "koopa_red/", "G>R,g>P")
 	swap("koopa/", "koopa_blue/", "G>U,g>C")
-	swap("koopa/", "koopa_ice/", "G>C,g>W,S>V")
+	swap("koopa/", "koopa_ice/", "G>U,g>W")
 	swap("goomba/", "goomba_blue/", "B>U,Y>C")
 	swap("goomba/", "goomba_gray/", "B>D,Y>L")
 	swap("goomba/", "goomba_fire/", "B>R,Y>O,K>H")
