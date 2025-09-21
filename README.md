@@ -1,0 +1,149 @@
+# Super Mario Go
+
+[![CI](https://github.com/vgartg/Super-Mario-Go/actions/workflows/ci.yml/badge.svg)](https://github.com/vgartg/Super-Mario-Go/actions/workflows/ci.yml)
+![Go](https://img.shields.io/badge/Go-1.27-00ADD8)
+![Ebitengine](https://img.shields.io/badge/Ebitengine-2.10-orange)
+
+A remake of the NES platformer in Go, with three extra worlds and an endless mode
+
+| | | |
+|---|---|---|
+| ![Title](docs/screenshots/title.png) | ![1-1](docs/screenshots/world1.png) | ![Bowser](docs/screenshots/bowser.png) |
+| Title screen | World 1-1 | Bowser on the bridge in 1-4 |
+| ![Desert](docs/screenshots/desert.png) | ![Snow](docs/screenshots/snow.png) | ![Forest](docs/screenshots/forest.png) |
+| Fire goombas in the desert, 9-1 | Ice and snow, 10-1 | A piranha in the forest, 11-1 |
+
+## Run
+
+You need Go 1.27 or newer
+
+```
+go run ./cmd/game
+```
+
+On Linux Ebitengine also wants a C compiler and a few headers. For Debian and Ubuntu:
+
+```
+sudo apt install gcc libasound2-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev
+```
+
+To get a single binary with everything inside:
+
+```
+go build -o mario ./cmd/game
+```
+
+Flags:
+
+- `-start 9-1` jumps straight to a stage
+- `-levels levels` reads levels from a folder instead of the built-in ones
+- `-mute` turns the sound off
+
+Progress, settings and the endless top ten are kept in `save/save.json` next to where you start the game
+
+## Controls
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Walk | Arrows or A / D | D-pad or left stick |
+| Jump, swim | Space or Z | A |
+| Run, throw fireballs | Shift or X | B or X |
+| Crouch, enter a pipe | Down or S | Down |
+| Climb a vine | Up or W | Up |
+| Pause, confirm | Enter | Start |
+| Back | Esc | Back |
+
+Keys can be changed in Settings
+
+## What is inside
+
+- [x] Worlds 1-8, four stages each. 1-1 follows the original map, the rest are built after the originals but are not exact copies
+- [x] Warp zones in 1-2 and 4-2, bonus rooms, vines, maze castles
+- [x] World 9 desert, world 10 snow, world 11 forest, cave, sky and the last castle
+- [x] Endless Run: a random road that gets harder and changes scenery every 130 tiles
+- [x] Small, super and fire Mario, star, 1-up
+- [x] Double jump feather, shield, coin magnet
+- [x] Goombas, koopas, piranhas, Lakitu, hammer bros, bloopers, Bowser
+- [x] Fire goomba, ice koopa, boo, flying fish and a goomba with a crown that takes three stomps
+- [x] Moving and vanishing platforms, springs, ice, wind, keys and doors, checkpoints
+- [x] Drawn sprites and synthesized sound and music, nothing is taken from the ROM
+- [x] Saves, volume, key bindings, gamepads
+
+## Adding a level
+
+Levels are drawn as text in `levels/ascii` and compiled to JSON:
+
+```
+name: 9-1
+time: 400
+
+area: 0
+biome: desert
+tileset: desert
+music: wild
+at: 2 12
+map:
+.................
+......B?B........
+.................
+#################
+entities:
+goomba 14 12
+flag 190 12
+```
+
+The map is 15 rows high, the snippet above is cut. `at` is where Mario starts, entities are `type x y [options]` in tiles counted from the top left corner
+
+| Char | Tile | Char | Tile |
+|---|---|---|---|
+| `#` | ground | `X` | hard block |
+| `B` | brick | `?` | coin block |
+| `M` | power-up block | `*` | brick with a star |
+| `C` | brick with many coins | `1` | brick with a 1-up |
+| `h` | hidden 1-up | `o` | coin |
+| `I` | ice | `^` | spikes |
+| `~` `L` | lava | `w` `W` | water |
+| `D` `d` | locked door | `S` | cloud |
+
+The full list is in `internal/level/tiles.go`
+
+1. Edit or add `levels/ascii/world_X_Y.txt`
+2. Compile it with `go run ./tools/levelc`
+3. Try it with `go run ./cmd/game -levels levels -start X-Y`
+4. Run `go test ./internal/bot`, a bot will try to finish every level and tell you where it got stuck
+
+For a whole new world raise `Worlds` in `internal/save` and give it a name in `internal/game`
+
+## Structure
+
+```
+cmd/game            entry point
+internal/engine     window loop, input, camera, tile physics
+internal/entities   Mario, enemies, items, the world itself
+internal/level      level format and ASCII parser
+internal/endless    road generator
+internal/audio      mixer, synth, tunes
+internal/assets     generated sprites and sounds
+internal/ui         HUD and menus
+internal/game       screens and the flow between them
+internal/save       progress on disk
+internal/bot        level solver used in tests
+levels              maps, ASCII and JSON
+tools               sprite, sound and level generators
+```
+
+Sprites live in `tools/art` as text too. `go run ./tools` redraws the sheets and renders the sounds
+
+## Tests
+
+```
+go test ./...
+```
+
+They cover movement, blocks, enemies, menus and saves, and the bot plays through all 44 stages and a dozen endless roads
+
+## License
+
+MIT, see [LICENSE](LICENSE)
+
+This is a fan project made for fun. Mario and the related characters belong to Nintendo
