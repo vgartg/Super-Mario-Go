@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"math"
+	"runtime"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -96,7 +97,7 @@ func (t *title) Update(dt float64) {
 		if t.input.Pressed(engine.BtnStart | engine.BtnJump) {
 			t.open = true
 			t.sound.Play("coin")
-		} else if t.input.Pressed(engine.BtnBack) {
+		} else if t.input.Pressed(engine.BtnBack) && runtime.GOOS != "js" {
 			t.Quit()
 		}
 	case t.input.Pressed(engine.BtnBack):

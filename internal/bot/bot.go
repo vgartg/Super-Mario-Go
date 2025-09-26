@@ -6,6 +6,7 @@ import (
 	"math"
 	"sort"
 
+	"mario/internal/coop"
 	"mario/internal/engine"
 	"mario/internal/entities"
 	"mario/internal/level"
@@ -77,6 +78,7 @@ func Solve(start *entities.World, o Options) (Run, *entities.World) {
 				acts = actions[1:2]
 			}
 			for _, a := range acts {
+				coop.Yield()
 				c := advance(n, a, o)
 				if c == nil {
 					continue

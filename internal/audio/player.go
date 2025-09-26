@@ -50,32 +50,38 @@ func New(files map[string][]byte) (*Player, error) {
 			return nil, err
 		}
 	}
-	go func() {
-		for name := range synth.Songs {
-			p.track(trackKey{name, false})
-		}
-	}()
+	for name := range synth.Songs {
+		p.track(trackKey{name, false})
+	}
 	return p, nil
 }
 
-// track renders a song once and remembers it.
+// track returns a rendered song. A missing one is ordered in the background
+// and comes back as nil until it is done.
 func (p *Player) track(k trackKey) []byte {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if b, ok := p.tracks[k]; ok {
-		return b
+	b, known := p.tracks[k]
+	if !known {
+		p.tracks[k] = nil
+		go p.render(k)
 	}
+	return b
+}
+
+func (p *Player) render(k trackKey) {
 	song, ok := synth.Songs[k.name]
 	if !ok {
-		return nil
+		return
 	}
 	speed := 1.0
 	if k.fast {
 		speed = 1.35
 	}
 	b := synth.PCM(song.Render(speed))
+	p.mu.Lock()
 	p.tracks[k] = b
-	return b
+	p.mu.Unlock()
 }
 
 // Play fires a sound effect.
@@ -92,17 +98,20 @@ func (p *Player) Play(name string) {
 	pl.Play()
 }
 
-// Music switches the background track. Asking for the current one does
-// nothing, an empty name stops the music.
+// Music switches the background track, an empty name stops the music. It is
+// called every frame: a song that is still being rendered starts when ready.
 func (p *Player) Music(name string, fast bool) {
 	k := trackKey{name, fast}
-	if p == nil || p.current == k {
+	if p == nil || p.current == k && p.music != nil {
 		return
 	}
-	p.current = k
-	if p.music != nil {
+	if p.current != k && p.music != nil {
 		_ = p.music.Close()
 		p.music = nil
+	}
+	p.current = k
+	if name == "" {
+		return
 	}
 	b := p.track(k)
 	if len(b) == 0 {

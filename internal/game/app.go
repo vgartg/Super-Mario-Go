@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log"
 	"os"
+	"runtime"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -64,6 +65,9 @@ func New(o Options) (*App, error) {
 		if a.sound, err = audio.New(files); err != nil {
 			log.Printf("sound is off: %v", err)
 		}
+	}
+	if runtime.GOOS == "js" {
+		a.save.Settings.Fullscreen = false // needs a key press every time
 	}
 	a.applySettings()
 	a.Switch(newTitle(a))

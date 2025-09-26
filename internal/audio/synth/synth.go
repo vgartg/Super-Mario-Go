@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"math"
+
+	"mario/internal/coop"
 )
 
 // Rate is the sample rate of everything produced here.
@@ -62,6 +64,7 @@ func Mix(buf []float64, at int, t Tone) {
 	n := int(t.Dur * Rate)
 	lfsr := uint16(0x5A5A)
 	phase := 0.0
+	coop.Yield()
 	for i := 0; i < n && at+i < len(buf); i++ {
 		k := float64(i) / float64(n)
 		f := t.From + (t.To-t.From)*k
