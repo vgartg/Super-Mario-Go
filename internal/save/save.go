@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
-	"os"
-	"path/filepath"
 	"sort"
 	"time"
 )
@@ -67,29 +65,12 @@ func New() *Data {
 	return &Data{Unlocked: 1, Endless: []Record{}, Settings: Settings{Sound: 7, Music: 5, Hints: true}}
 }
 
-// DefaultPath is save/save.json next to the working directory, or the user's
-// config directory when that place is read-only.
-func DefaultPath() string {
-	if err := os.MkdirAll("save", 0o755); err == nil {
-		if f, err := os.CreateTemp("save", ".probe"); err == nil {
-			f.Close()
-			os.Remove(f.Name())
-			return filepath.Join("save", "save.json")
-		}
-	}
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		dir = os.TempDir()
-	}
-	return filepath.Join(dir, "super-mario-go", "save.json")
-}
-
 // Load reads a save. A missing file is not an error, a broken one is put aside
 // so that it is never overwritten.
 func Load(path string) (*Data, error) {
 	d := New()
 	d.path = path
-	b, err := os.ReadFile(path)
+	b, err := read(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return d, nil
 	}
@@ -99,29 +80,22 @@ func Load(path string) (*Data, error) {
 	if err := json.Unmarshal(b, d); err != nil {
 		fresh := New()
 		fresh.path = path
-		return fresh, errors.Join(err, os.Rename(path, path+".broken"))
+		return fresh, errors.Join(err, putAside(path))
 	}
 	d.Unlocked = max(1, min(d.Unlocked, Worlds*Stages))
 	return d, nil
 }
 
-// Write stores the data, replacing the old file in one move.
+// Write stores the data.
 func (d *Data) Write() error {
 	if d.path == "" {
 		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(d.path), 0o755); err != nil {
-		return err
 	}
 	b, err := json.MarshalIndent(d, "", "  ")
 	if err != nil {
 		return err
 	}
-	tmp := d.path + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, d.path)
+	return write(d.path, append(b, '\n'))
 }
 
 // Index numbers stages from 1 (1-1) to 44 (11-4).
