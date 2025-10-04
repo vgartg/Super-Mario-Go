@@ -6,6 +6,8 @@
 
 A remake of the NES platformer in Go, with three extra worlds and an endless mode
 
+**[Play in the browser](https://vgartg.github.io/Super-Mario-Go/)**
+
 | | | |
 |---|---|---|
 | ![Title](docs/screenshots/title.png) | ![1-1](docs/screenshots/world1.png) | ![Bowser](docs/screenshots/bowser.png) |
@@ -40,6 +42,17 @@ Flags:
 - `-mute` turns the sound off
 
 Progress, settings and the endless top ten are kept in `save/save.json` next to where you start the game
+
+## Browser version
+
+`web/build.sh` compiles the game to WebAssembly and puts the page into `dist/web`. Any static server will do:
+
+```
+web/build.sh
+python3 -m http.server -d dist/web
+```
+
+GitHub Actions publishes it to Pages on every push to `main`. Progress is kept in the browser's local storage, and `?start=9-1` in the address opens a stage right away
 
 ## Controls
 
@@ -129,6 +142,7 @@ internal/game       screens and the flow between them
 internal/save       progress on disk
 internal/bot        level solver used in tests
 levels              maps, ASCII and JSON
+web                 page and build script for the browser
 tools               sprite, sound and level generators
 ```
 
