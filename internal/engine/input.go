@@ -57,6 +57,14 @@ func NewInput() *Input {
 	}
 }
 
+// Prompt picks a text that matches what the player holds in their hands.
+func Prompt(keyboard, touch string) string {
+	if Touch() {
+		return touch
+	}
+	return keyboard
+}
+
 // Poll reads the devices. Call it once per frame.
 func (in *Input) Poll() {
 	in.prev, in.Held = in.Held, 0
@@ -77,6 +85,7 @@ func (in *Input) Poll() {
 			}
 		}
 	}
+	in.Held |= pollTouch()
 	in.pads = ebiten.AppendGamepadIDs(in.pads[:0])
 	for _, id := range in.pads {
 		in.Held |= pollPad(id)
