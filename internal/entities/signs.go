@@ -1,6 +1,7 @@
 package entities
 
 import (
+	"cmp"
 	"math"
 
 	"mario/internal/engine"
@@ -9,7 +10,7 @@ import (
 
 func init() {
 	register("hint", func(_ *World, e level.Entity) Entity {
-		return &hintSign{Base: at(e, tile, tile), text: hints[e.Arg]}
+		return &hintSign{Base: at(e, tile, tile), name: e.Arg}
 	})
 	register("checkpoint", func(_ *World, e level.Entity) Entity {
 		return &Checkpoint{Base: at(e, 10, tile), tx: int(e.X), ty: int(e.Y)}
@@ -30,17 +31,24 @@ var hints = map[string]string{
 	"boss":   "THREE STOMPS WILL DO",
 }
 
+// touchHints replaces the lines that name keys.
+var touchHints = map[string]string{
+	"move": "LEFT AND RIGHT TO WALK",
+	"jump": "HOLD A TO JUMP HIGHER",
+	"run":  "HOLD B TO RUN",
+}
+
 // hintSign shows a tutorial line while Mario is near.
 type hintSign struct {
 	Base
-	text string
+	name string
 }
 
 func (s *hintSign) Clone() Entity { c := *s; return &c }
 
 func (s *hintSign) Update(float64) {
 	if s.w.Hints && math.Abs(s.w.Mario.CX()-s.CX()) < 3.5*tile {
-		s.w.Hint = s.text
+		s.w.Hint = engine.Prompt(hints[s.name], cmp.Or(touchHints[s.name], hints[s.name]))
 	}
 }
 

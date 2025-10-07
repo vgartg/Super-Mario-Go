@@ -164,6 +164,6 @@ func (w *win) Draw(screen *ebiten.Image) {
 	ui.Center(c, "ALL ELEVEN WORLDS ARE SAFE", 124, ui.White)
 	ui.Center(c, fmt.Sprintf("FINAL SCORE %06d", w.session.Score), 144, ui.White)
 	if w.clock > 120 && w.clock/30%2 == 0 {
-		ui.Center(c, "PRESS ENTER", 160, ui.Gray)
+		ui.Center(c, engine.Prompt("PRESS ENTER", "PRESS A"), 160, ui.Gray)
 	}
 }

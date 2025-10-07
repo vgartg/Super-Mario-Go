@@ -67,7 +67,7 @@ func New(o Options) (*App, error) {
 		}
 	}
 	if runtime.GOOS == "js" {
-		a.save.Settings.Fullscreen = false // needs a key press every time
+		a.save.Settings.Fullscreen = ebiten.IsFullscreen() // the page decides
 	}
 	a.applySettings()
 	a.Switch(newTitle(a))

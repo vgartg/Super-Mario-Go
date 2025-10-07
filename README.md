@@ -68,6 +68,8 @@ GitHub Actions publishes it to Pages on every push to `main`. Progress is kept i
 
 Keys can be changed in Settings
 
+Phones and tablets get on-screen buttons in the browser version, both in portrait and in landscape. A thumb between A and B presses both
+
 ## What is inside
 
 - [x] Worlds 1-8, four stages each. 1-1 follows the original map, the rest are built after the originals but are not exact copies

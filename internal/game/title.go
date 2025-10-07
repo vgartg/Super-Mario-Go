@@ -147,7 +147,7 @@ func (t *title) Draw(screen *ebiten.Image) {
 	c.Sprite("ui/logo", 32, 24+math.Round(math.Sin(float64(t.frame)/40)*2), engine.DrawOpts{})
 	if !t.open {
 		if t.frame/32%4 != 3 {
-			ui.Center(c, "PRESS ENTER", 136, ui.White)
+			ui.Center(c, engine.Prompt("PRESS ENTER", "PRESS A"), 136, ui.White)
 		}
 	} else {
 		t.menu.Draw(c, 84, 114, 13)
@@ -227,7 +227,7 @@ func (w *worldSelect) Draw(screen *ebiten.Image) {
 		}
 	}
 	ui.Center(c, w.name(), 214, ui.Yellow)
-	ui.Center(c, "ENTER - PLAY   ESC - BACK", 228, ui.Gray)
+	ui.Center(c, engine.Prompt("ENTER - PLAY   ESC - BACK", "A - PLAY   B - BACK"), 228, ui.Gray)
 }
 
 func (w *worldSelect) name() string { return worldNames[w.world] }

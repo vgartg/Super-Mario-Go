@@ -21,6 +21,7 @@ type settings struct {
 func newSettings(a *App) *settings {
 	s := &settings{App: a, waiting: -1}
 	set := &a.save.Settings
+	set.Fullscreen = ebiten.IsFullscreen() // may have changed behind our back
 	volume := func(v *int) ui.Item {
 		return ui.Item{
 			Value:  func() string { return ui.Bar(*v) },
@@ -130,6 +131,9 @@ func (s *settings) capture() {
 		s.applySettings()
 		s.sound.Play("coin")
 		return
+	}
+	if s.input.Pressed(^engine.Buttons(0)) {
+		s.waiting = -1 // a gamepad or a touch screen, there is no key to bind
 	}
 }
 
