@@ -101,7 +101,7 @@ func apex(w *World, hold int, b engine.Buttons) float64 {
 func TestJumpHeightDependsOnHolding(t *testing.T) {
 	short := apex(room(t, Small, flat), 3, 0)
 	long := apex(room(t, Small, flat), 60, 0)
-	if short > 40 || long < 60 || long > 72 {
+	if short > 40 || long < 65 || long > 68 {
 		t.Errorf("short hop %.0f px, full jump %.0f px", short, long)
 	}
 	w := room(t, Small, flat)
@@ -397,5 +397,32 @@ func TestCloneIsIndependent(t *testing.T) {
 	step(b, right|jump, 300)
 	if a.Mario.X != b.Mario.X || a.Score != b.Score {
 		t.Error("the same inputs gave different results")
+	}
+}
+
+func TestStandingJumpClearsTallPipe(t *testing.T) {
+	for _, power := range []Power{Small, Big} {
+		w := room(t, power, `
+			.....[]..............
+			.....{}..............
+			.....{}..............
+			.....{}..............
+			#####################
+			#####################`)
+		until(t, w, right, "the pipe", func() bool { return w.Mario.X > 66 })
+		step(w, 0, 30)
+		step(w, right|jump, 45)
+		step(w, 0, 20)
+		if m := w.Mario; !m.Ground || m.Bottom() != 9*tile {
+			t.Errorf("power %d: feet at %.1f, want %d", power, m.Bottom(), 9*tile)
+		}
+	}
+}
+
+func TestAutoRun(t *testing.T) {
+	w := room(t, Small, flat)
+	step(w, right|engine.BtnDash, 90)
+	if w.Mario.VX != runMax {
+		t.Errorf("speed %.2f, want %.2f", w.Mario.VX, runMax)
 	}
 }

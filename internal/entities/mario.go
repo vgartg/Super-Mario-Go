@@ -37,21 +37,22 @@ const (
 // which stores the same values as 4.12 fixed point numbers.
 const (
 	walkMin     = 0.0742
-	walkMax     = 1.5625
-	runMax      = 2.5625
+	walkMax     = 1.5
+	runMax      = 2.5
 	walkAccel   = 0.0371
 	runAccel    = 0.0557
 	release     = 0.0508
 	skidDecel   = 0.1016
 	skidTurn    = 0.5625
 	fallLimit   = 4.0
-	swimMax     = 1.0625
+	swimMax     = 1.0
 	swimStroke  = 1.5
 	swimRise    = 0.0508
 	swimSink    = 0.0390
 	stompBounce = 4.0
 	coyote      = 4 // frames of grace after leaving a ledge
 	jumpBuffer  = 5 // frames a jump press is remembered before landing
+	ledge       = 5 // feet this many pixels too low still make it onto a ledge
 )
 
 // jumpArc is the initial speed and the two gravities of a jump. Which one is
@@ -68,7 +69,7 @@ func arcFor(speed float64) jumpArc {
 	switch {
 	case speed < 1:
 		return arcs[0]
-	case speed < 2.3125:
+	case speed < 1.5625:
 		return arcs[1]
 	}
 	return arcs[2]
@@ -185,6 +186,9 @@ func (m *Mario) play(dt float64) {
 		m.updateJump(dt)
 	}
 	m.move(dt)
+	if !w.Underwater() {
+		m.fall(dt)
+	}
 	m.touchTiles()
 	if m.state == stNormal {
 		m.updateFire()
@@ -262,7 +266,7 @@ func (m *Mario) steer(dt float64) {
 		m.steerAir(dir, speed, dt)
 		return
 	}
-	run := m.held.Has(engine.BtnRun)
+	run := m.held&(engine.BtnRun|engine.BtnDash) != 0
 	top, accel := walkMax, walkAccel
 	if run {
 		top, accel = runMax, runAccel
@@ -351,6 +355,11 @@ func (m *Mario) updateJump(dt float64) {
 		m.w.Play("jump")
 		m.w.puff(m.CX(), m.Bottom()-4)
 	}
+}
+
+// fall applies gravity. It runs after the move, so a jump starts with its full
+// speed; the other way round Mario ends up four pixels short of a tall pipe.
+func (m *Mario) fall(dt float64) {
 	g := m.arc.drop
 	if m.VY < 0 && m.held.Has(engine.BtnJump) {
 		g = m.arc.hold
@@ -401,7 +410,7 @@ func (m *Mario) move(dt float64) {
 			push *= 0.35
 		}
 	}
-	if engine.MoveX(w, &m.Rect, m.VX*dt) {
+	if from := m.Rect; engine.MoveX(w, &m.Rect, m.VX*dt) && !m.stepUp(from, m.VX*dt) {
 		m.VX = 0
 	}
 	if push != 0 {
@@ -438,6 +447,24 @@ func (m *Mario) move(dt float64) {
 	if m.Ground {
 		m.walk += math.Abs(m.VX) * dt
 	}
+}
+
+// stepUp puts Mario on top of a ledge his feet almost cleared.
+func (m *Mario) stepUp(from engine.Rect, dx float64) bool {
+	if m.VY < 0 || m.Ground || m.w.Underwater() {
+		return false
+	}
+	top := float64(engine.TileAt(from.Bottom()-0.001) * tile)
+	if d := from.Bottom() - top; d <= 0 || d > ledge {
+		return false
+	}
+	r := from
+	r.Y = top - r.H
+	if engine.Blocked(m.w, r) || engine.MoveX(m.w, &r, dx) {
+		return false
+	}
+	m.Rect = r
+	return true
 }
 
 // rise moves up, bumping blocks. A head that only clips a corner slides past

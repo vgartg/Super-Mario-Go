@@ -21,7 +21,7 @@ var hints = map[string]string{
 	"move":   "ARROWS OR A/D TO WALK",
 	"jump":   "HOLD SPACE TO JUMP HIGHER",
 	"block":  "HIT ? BLOCKS FROM BELOW",
-	"run":    "HOLD SHIFT TO RUN",
+	"run":    "RUN UP FOR LONGER JUMPS",
 	"pipe":   "PRESS DOWN ON THIS PIPE",
 	"key":    "FIND THE KEY TO OPEN THE DOOR",
 	"ice":    "ICE IS SLIPPERY. BRAKE EARLY",
@@ -35,7 +35,6 @@ var hints = map[string]string{
 var touchHints = map[string]string{
 	"move": "LEFT AND RIGHT TO WALK",
 	"jump": "HOLD A TO JUMP HIGHER",
-	"run":  "HOLD B TO RUN",
 }
 
 // hintSign shows a tutorial line while Mario is near.
