@@ -170,3 +170,16 @@ func TestEndlessRunIsRecorded(t *testing.T) {
 		t.Fatalf("bad record: %+v (%v)", d.Endless, err)
 	}
 }
+
+func TestDemoFinishesTheStage(t *testing.T) {
+	r := newRig(t, "")
+	s := r.Scene().(*title)
+	r.hold(0, demoDelay+1)
+	w := s.world
+	for s.pos > 0 && s.pos < len(s.demo) {
+		r.hold(0, 1)
+	}
+	if !w.Leaving() {
+		t.Errorf("the demo ends at tile %.0f, record it again with go run ./tools/demo", w.Mario.X/16)
+	}
+}

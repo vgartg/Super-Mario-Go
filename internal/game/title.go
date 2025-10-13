@@ -1,7 +1,9 @@
 package game
 
 import (
+	_ "embed"
 	"fmt"
+	"log"
 	"math"
 	"runtime"
 
@@ -34,14 +36,18 @@ type title struct {
 	stage *level.Level
 	world *entities.World
 	demo  bot.Run
-	ready chan bot.Run
 	pos   int
 }
+
+// demoRun is recorded with "go run ./tools/demo".
+//
+//go:embed demo.txt
+var demoRun string
 
 const demoDelay = 12 * engine.TPS
 
 func newTitle(a *App) *title {
-	t := &title{App: a, ready: make(chan bot.Run, 1)}
+	t := &title{App: a}
 	t.menu = ui.Menu{Beep: a.sound.Play, Items: []ui.Item{
 		{Label: "NEW GAME", Pick: func() { a.startStage(1, 1, newSession(), nil) }},
 		{Label: "CONTINUE", Off: a.save.Current == nil, Pick: t.resume},
@@ -55,11 +61,9 @@ func newTitle(a *App) *title {
 	if l, err := level.Load(a.levels, 1, 1); err == nil {
 		t.stage = l
 		t.world = entities.NewWorld(l, newSession(), nil)
-		start := t.world.Clone()
-		go func() {
-			run, _ := bot.Solve(start, bot.Options{Beam: 24})
-			t.ready <- run
-		}()
+		if t.demo, err = bot.Parse(demoRun); err != nil {
+			log.Printf("demo: %v", err)
+		}
 	}
 	return t
 }
@@ -80,7 +84,7 @@ func (t *title) Update(dt float64) {
 	t.frame++
 	t.idle++
 	if t.input.Held != 0 {
-		if t.demo != nil && t.idle > demoDelay {
+		if t.idle > demoDelay {
 			t.stopDemo()
 			t.idle = 0
 			return
@@ -108,13 +112,6 @@ func (t *title) Update(dt float64) {
 }
 
 func (t *title) playDemo(dt float64) {
-	if t.demo == nil {
-		select {
-		case t.demo = <-t.ready:
-		default:
-		}
-		return
-	}
 	if t.pos >= len(t.demo) || t.world.Leaving() {
 		t.stopDemo()
 		t.idle = 0
