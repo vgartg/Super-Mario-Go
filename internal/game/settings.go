@@ -44,6 +44,7 @@ func newSettings(a *App) *settings {
 	s.main = ui.Menu{Beep: a.sound.Play, Items: []ui.Item{
 		named("SOUND  ", volume(&set.Sound)),
 		named("MUSIC  ", volume(&set.Music)),
+		named("AUTO RUN  ", toggle(&set.AutoRun)),
 		named("HINTS  ", toggle(&set.Hints)),
 		named("FULLSCREEN  ", toggle(&set.Fullscreen)),
 		{Label: "CONTROLS", Pick: func() { s.inKeys = true }},

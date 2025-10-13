@@ -39,6 +39,7 @@ type Settings struct {
 	Sound      int            `json:"sound"` // 0..10
 	Music      int            `json:"music"` // 0..10
 	Hints      bool           `json:"hints"`
+	AutoRun    bool           `json:"auto_run"` // no need to hold the run button
 	Fullscreen bool           `json:"fullscreen"`
 	Keys       map[string]int `json:"keys,omitempty"` // action name to key code
 }
@@ -62,7 +63,7 @@ const maxRecords = 10
 
 // New returns the state of a fresh install.
 func New() *Data {
-	return &Data{Unlocked: 1, Endless: []Record{}, Settings: Settings{Sound: 7, Music: 5, Hints: true}}
+	return &Data{Unlocked: 1, Endless: []Record{}, Settings: Settings{Sound: 7, Music: 5, Hints: true, AutoRun: true}}
 }
 
 // Load reads a save. A missing file is not an error, a broken one is put aside

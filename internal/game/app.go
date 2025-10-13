@@ -89,6 +89,7 @@ func (a *App) applySettings() {
 	if ebiten.IsFullscreen() != s.Fullscreen {
 		ebiten.SetFullscreen(s.Fullscreen)
 	}
+	a.input.AutoRun = s.AutoRun
 	clear(a.input.Custom)
 	for _, act := range engine.Actions {
 		if k, ok := s.Keys[act.Name]; ok {

@@ -18,6 +18,7 @@ const (
 	BtnRun
 	BtnStart
 	BtnBack
+	BtnDash // running without the fire button, set by auto run
 )
 
 // Has reports whether every bit of b is set.
@@ -37,6 +38,7 @@ type Input struct {
 	Keys       map[Buttons][]ebiten.Key
 	Custom     map[Buttons]ebiten.Key // replaces the defaults when set
 	Source     func() Buttons         // replaces the devices, for tests and demos
+	AutoRun    bool                   // arrows alone are enough to run
 	Held, prev Buttons
 	pads       []ebiten.GamepadID
 }
@@ -48,8 +50,8 @@ func NewInput() *Input {
 			BtnRight: {ebiten.KeyArrowRight, ebiten.KeyD},
 			BtnUp:    {ebiten.KeyArrowUp, ebiten.KeyW},
 			BtnDown:  {ebiten.KeyArrowDown, ebiten.KeyS},
-			BtnJump:  {ebiten.KeySpace, ebiten.KeyZ},
-			BtnRun:   {ebiten.KeyShiftLeft, ebiten.KeyShiftRight, ebiten.KeyX},
+			BtnJump:  {ebiten.KeySpace, ebiten.KeyZ, ebiten.KeyK},
+			BtnRun:   {ebiten.KeyShiftLeft, ebiten.KeyShiftRight, ebiten.KeyX, ebiten.KeyJ},
 			BtnStart: {ebiten.KeyEnter, ebiten.KeyNumpadEnter},
 			BtnBack:  {ebiten.KeyEscape},
 		},
@@ -89,6 +91,9 @@ func (in *Input) Poll() {
 	in.pads = ebiten.AppendGamepadIDs(in.pads[:0])
 	for _, id := range in.pads {
 		in.Held |= pollPad(id)
+	}
+	if in.AutoRun && in.Held&(BtnLeft|BtnRight) != 0 {
+		in.Held |= BtnDash
 	}
 }
 

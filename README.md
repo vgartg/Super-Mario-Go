@@ -59,14 +59,14 @@ GitHub Actions publishes it to Pages on every push to `main`. Progress is kept i
 | Action | Keyboard | Gamepad |
 |---|---|---|
 | Walk | Arrows or A / D | D-pad or left stick |
-| Jump, swim | Space or Z | A |
-| Run, throw fireballs | Shift or X | B or X |
+| Jump, swim | Space, Z or K | A |
+| Run, throw fireballs | Shift, X or J | B or X |
 | Crouch, enter a pipe | Down or S | Down |
 | Climb a vine | Up or W | Up |
 | Pause, confirm | Enter | Start |
 | Back | Esc | Back |
 
-Keys can be changed in Settings
+Mario runs on his own while an arrow is held, so two keys are enough for a running jump. Many keyboards can't report Shift, Right and Space together. Turn AUTO RUN off in Settings to run only with Shift. Keys can be changed there too
 
 Phones and tablets get on-screen buttons in the browser version, both in portrait and in landscape. A thumb between A and B presses both
 
