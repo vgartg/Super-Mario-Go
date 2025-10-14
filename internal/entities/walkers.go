@@ -80,7 +80,7 @@ func (g *Goomba) Draw(c engine.Canvas) {
 // the beetle, whose shell is the same but fireproof.
 type Koopa struct {
 	foe
-	wings   string // "", "hop" or "float"
+	wings   string // "", "hop", "float" up and down or "glide" left and right
 	careful bool   // turns around at ledges
 	shell   bool
 	armour  bool // beetle proportions
@@ -99,6 +99,9 @@ func newKoopa(w *World, e level.Entity) Entity {
 		k.careful = true
 	case "fly":
 		k.wings = "hop"
+	case "glide":
+		k.wings = "glide"
+		k.VX = 0
 	case "redfly":
 		k.wings, k.careful = "float", true
 		k.VX = 0
@@ -122,6 +125,15 @@ func (k *Koopa) Update(dt float64) {
 		k.VY = math.Sin(float64(k.Age)/45) * 1.1
 		k.Y += k.VY * dt
 		k.Dir = sign(k.w.Mario.X - k.X)
+		return
+	}
+	if k.wings == "glide" {
+		t := float64(k.Age) / 46
+		k.VX = -1.15 * math.Sin(t)
+		k.VY = 0.35 * math.Cos(t*2)
+		k.X += k.VX * dt
+		k.Y += k.VY * dt
+		k.Dir = sign(k.VX)
 		return
 	}
 	if k.shell {
@@ -163,7 +175,7 @@ func (k *Koopa) updateShell(dt float64) {
 		}
 		if y := engine.TileAt(k.CY()); level.IsBrick(k.w.At(x, y)) || level.IsQuestion(k.w.At(x, y)) {
 			k.w.hitBlock(x, y, nil)
-		} else if k.X > k.w.Cam.X && k.X < k.w.Cam.X+engine.ScreenW {
+		} else if k.X > k.w.Cam.X && k.X < k.w.right() {
 			k.w.Play("bump")
 		}
 		k.turn()

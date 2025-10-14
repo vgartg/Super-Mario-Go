@@ -25,8 +25,8 @@
   button:disabled { opacity: .7; cursor: default; }
   p { margin: 0; }
 
-  /* On-screen buttons. The game is 256x240 and fits the body, so in portrait
-     the body gives up its lower part to them. */
+  /* On-screen buttons. In portrait the body gives up its lower part to them,
+     in landscape the game fills the screen and they lie on top of it. */
   #pad { display: none; }
   .touch { --size: clamp(132px, 44vmin, 190px); }
   .touch #pad { display: block; position: fixed; inset: 0; z-index: 1; }
@@ -48,6 +48,8 @@
   @media (orientation: landscape) {
     .touch { --side: calc((100vw - 100vh * 256 / 240) / 2); }
     #pad > div { bottom: max(12px, 8vh); }
+    #pad i { background: #8883; border-color: #fff6; }
+    #pad i.on { background: #fff8; }
     #cross { left: max(10px, calc((var(--side) - var(--size)) / 2)); }
     #ab { right: max(10px, calc((var(--side) - var(--size)) / 2)); }
     #pad #pause { top: 10px; right: 10px; }

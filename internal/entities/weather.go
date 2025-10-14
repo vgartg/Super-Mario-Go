@@ -29,12 +29,13 @@ func (w *World) drawWeather(c engine.Canvas) {
 	if w.Area().Wind != 0 {
 		vx += w.Area().Wind * 3
 	}
+	n = n * int(w.Cam.View) / engine.ScreenW
 	for i := range n {
-		f := float64(w.Frame)
-		x := math.Mod(float64(i*97)+f*vx*(1+float64(i%3)*0.3)-w.Cam.X*0.5, engine.ScreenW)
+		f := float64(w.Frame) - w.lag()
+		x := math.Mod(float64(i*97)+f*vx*(1+float64(i%3)*0.3)-w.Cam.X*0.5, w.Cam.View)
 		y := math.Mod(float64(i*61)+f*vy*(1+float64(i%4)*0.2), engine.ScreenH)
 		if x < 0 {
-			x += engine.ScreenW
+			x += w.Cam.View
 		}
 		if y < 0 {
 			y += engine.ScreenH

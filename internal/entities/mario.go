@@ -26,6 +26,7 @@ const (
 	stPipeUp
 	stAutowalk
 	stVine
+	stClimbIn
 	stFlag
 	stCastle
 	stAxe
@@ -101,6 +102,7 @@ type Mario struct {
 	chain      int
 	ride       int
 	prevBottom float64
+	px, py     float64 // position one frame ago
 	exit       *level.Secret
 	morph      int // transformation animation
 	morphFrom  Power
@@ -167,6 +169,8 @@ func (m *Mario) Update(dt float64) {
 		m.updatePipe(dt)
 	case stVine:
 		m.updateVine(dt)
+	case stClimbIn:
+		m.updateClimbIn(dt)
 	case stFlag, stCastle:
 		m.updateFlag(dt)
 	case stAxe:
@@ -200,7 +204,7 @@ func (m *Mario) play(dt float64) {
 }
 
 func (w *World) hasFallExit() bool {
-	for _, s := range w.Area().Secrets {
+	for _, s := range w.Secrets() {
 		if s.Type == "fall" {
 			return true
 		}
@@ -423,7 +427,7 @@ func (m *Mario) move(dt float64) {
 	}
 	edge := float64(w.Width()*tile) - m.W
 	if m.state == stNormal {
-		edge = math.Min(edge, w.Cam.X+engine.ScreenW-m.W)
+		edge = math.Min(edge, w.right()-m.W)
 	}
 	if m.X > edge {
 		m.X, m.VX = edge, 0
@@ -635,7 +639,7 @@ func (m *Mario) enterPipes() {
 	if !m.Ground || m.state != stNormal && m.state != stAutowalk {
 		return
 	}
-	secrets := m.w.Area().Secrets
+	secrets := m.w.Secrets()
 	for i := range secrets {
 		s := &secrets[i]
 		if s.Type != "pipe" && s.Type != "warp" {
@@ -705,13 +709,41 @@ func (m *Mario) updateVine(dt float64) {
 	if m.Y > -m.H {
 		return
 	}
-	for _, s := range m.w.Area().Secrets {
+	for _, s := range m.w.Secrets() {
 		if s.Type == "vine" {
 			m.w.enter(s.Area, s.TX, s.TY)
+			m.w.climbIn()
 			return
 		}
 	}
 	m.state = stNormal
+}
+
+// vineGap is the column where the clouds leave room for the vine.
+const vineGap = 4
+
+// climbIn continues the climb from below the clouds.
+func (w *World) climbIn() {
+	if w.Solid(vineGap, 13) {
+		return
+	}
+	v := &Vine{Base: Base{Rect: engine.Rect{X: vineGap*tile + 4, Y: engine.ScreenH, W: 8}}, root: engine.ScreenH, top: 9 * tile}
+	w.add(v)
+	m := &w.Mario
+	m.X, m.Y = v.CX()-m.W/2, engine.ScreenH+8
+	m.state = stClimbIn
+	w.Settle()
+}
+
+func (m *Mario) updateClimbIn(dt float64) {
+	m.Y -= 1 * dt
+	m.walk += 0.6 * dt
+	if m.Bottom() < 12*tile {
+		m.state = stNormal
+		m.VX, m.VY = 1.4, -2.5
+		m.Dir = 1
+		m.launch, m.arc = m.VX, arcs[0]
+	}
 }
 
 func (m *Mario) set() string {
@@ -746,7 +778,7 @@ func (m *Mario) pose() string {
 	switch {
 	case m.state == stDying:
 		return "death"
-	case m.state == stVine || m.state == stFlag:
+	case m.state == stVine || m.state == stClimbIn || m.state == stFlag:
 		return fmt.Sprintf("climb%d", int(m.walk/4)%2+1)
 	case m.state == stPipeRight:
 		return fmt.Sprintf("walk%d", cycle)

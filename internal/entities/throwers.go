@@ -226,7 +226,7 @@ func (b *Bullet) Clone() Entity { c := *b; return &c }
 
 func (b *Bullet) Update(dt float64) {
 	b.drift(dt)
-	if b.X > b.w.Cam.X+engine.ScreenW+64 {
+	if b.X > b.w.right()+64 {
 		b.Dead = true
 	}
 }
@@ -262,7 +262,7 @@ func (k *Cannon) Update(float64) {
 		return
 	}
 	d := w.Mario.CX() - k.CX()
-	if math.Abs(d) < 2.5*tile || k.Right() < w.Cam.X || k.X > w.Cam.X+engine.ScreenW || !w.Mario.solid() {
+	if math.Abs(d) < 2.5*tile || k.Right() < w.Cam.X || k.X > w.right() || !w.Mario.solid() {
 		return
 	}
 	k.next = 130 + int(w.rand()*90)
@@ -287,10 +287,10 @@ func (r *BillRain) Update(float64) {
 		r.Dead = w.Mario.X > r.until
 		return
 	}
-	r.X = w.Cam.X + engine.ScreenW // stay alive while the camera moves
+	r.X = w.right() // stay alive while the camera moves
 	if r.Age%150 == 149 {
 		y := math.Max(4*tile, math.Min(12*tile, w.Mario.Y+(w.rand()-0.5)*5*tile))
-		w.shootBullet(w.Cam.X+engine.ScreenW+8, y, -1)
+		w.shootBullet(w.right()+8, y, -1)
 		w.Play("cannon")
 	}
 }

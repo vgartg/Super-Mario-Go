@@ -37,6 +37,7 @@ type Secret struct {
 type Area struct {
 	Biome    string   `json:"biome"`
 	Tileset  string   `json:"tileset"`
+	Decor    string   `json:"decor,omitempty"` // background, when it differs from the biome's own
 	Music    string   `json:"music"`
 	Width    int      `json:"width"`
 	Height   int      `json:"height"`

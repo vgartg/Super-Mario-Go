@@ -13,6 +13,10 @@ func init() {
 		f.drop = f.Y
 		return f
 	})
+	// N is 1 for the big one.
+	register("castle", func(_ *World, e level.Entity) Entity {
+		return &Castle{Base: Base{Rect: engine.Rect{X: e.X * tile, Y: e.Y * tile, W: tile * 9, H: tile}}, big: e.N == 1}
+	})
 }
 
 // Flag is the pole at the end of a level together with the castle behind it.
@@ -61,19 +65,40 @@ func (f *Flag) Draw(c engine.Canvas) {
 	}
 	c.Sprite("obj/poletop", x, f.Y-tile, engine.DrawOpts{})
 	c.Sprite("obj/flag", x-8, f.drop+1, engine.DrawOpts{})
-	set := f.w.Segment(engine.TileAt(f.X)).Tileset
+	if f.rise > 0 {
+		top, _, w := castleShape(f.w, f.X, f.Bottom()+tile, f.big)
+		c.Sprite("obj/castleflag", f.castleX()+w/2-1, top-f.rise, engine.DrawOpts{})
+	}
+	drawCastle(c, f.w, f.castleX(), f.Bottom()+tile, f.big)
+}
+
+func castleShape(w *World, x, floor float64, big bool) (top float64, name string, width float64) {
+	set := w.Segment(engine.TileAt(x)).Tileset
 	if set == "underground" || set == "underwater" {
 		set = "overworld"
 	}
-	top, name, w := f.Bottom()+tile-80, "bg/castle_"+set, 40.0
-	if f.big {
-		top, name, w = f.Bottom()+tile-176, "bg/bigcastle_"+set, 72
+	if big {
+		return floor - 176, "bg/bigcastle_" + set, 144
 	}
-	if f.rise > 0 {
-		c.Sprite("obj/castleflag", f.castleX()+w-1, top-f.rise, engine.DrawOpts{})
-	}
-	c.Sprite(name, f.castleX(), top, engine.DrawOpts{})
+	return floor - 80, "bg/castle_" + set, 80
 }
+
+func drawCastle(c engine.Canvas, w *World, x, floor float64, big bool) {
+	top, name, _ := castleShape(w, x, floor, big)
+	c.Sprite(name, x, top, engine.DrawOpts{})
+}
+
+// Castle is the one Mario has just left, at the beginning of a level.
+type Castle struct {
+	Base
+	big bool
+}
+
+func (k *Castle) Clone() Entity  { c := *k; return &c }
+func (k *Castle) Layer() int     { return layerBack }
+func (k *Castle) Update(float64) {}
+
+func (k *Castle) Draw(c engine.Canvas) { drawCastle(c, k.w, k.X, k.Bottom(), k.big) }
 
 func (m *Mario) grabPole(f *Flag) {
 	m.state, m.clock = stFlag, 0
@@ -82,6 +107,10 @@ func (m *Mario) grabPole(f *Flag) {
 	m.X = f.X - m.W + 2
 	m.Dir = 1
 	m.w.Play("flag")
+	switch n := m.w.Time % 10; n {
+	case 1, 3, 6:
+		m.w.fireworks = n
+	}
 }
 
 // updateFlag slides down the pole, walks into the castle and counts the
@@ -137,7 +166,30 @@ func (w *World) finish() {
 		m.clock = 0
 		return
 	}
+	if w.fireworks > 0 {
+		if m.clock%28 == 0 {
+			w.fireworks--
+			w.firework()
+			m.clock = 0
+		}
+		return
+	}
 	if m.clock > 80 {
 		w.Result = Cleared
+	}
+}
+
+// firework goes off over the castle. There are 1, 3 or 6 of them when the last
+// digit of the clock was the same at the pole.
+func (w *World) firework() {
+	spots := [...][2]float64{{0, 96}, {48, 64}, {96, 112}, {96, 64}, {0, 96}, {32, 48}}
+	at := spots[w.fireworks%len(spots)]
+	x, y := w.Mario.X-48+at[0], at[1]
+	w.Score += 500
+	w.Play("cannon")
+	w.boom(x, y)
+	for i := range 12 {
+		a := float64(i) * math.Pi / 6
+		w.emit(particle{kind: "fx/spark", x: x - 4, y: y - 4, vx: math.Cos(a) * 1.2, vy: math.Sin(a) * 1.2, g: 0.03, life: 24})
 	}
 }

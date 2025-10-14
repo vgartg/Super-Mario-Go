@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -89,26 +90,45 @@ func (a *Atlas) Size(name string) (w, h int) {
 	return 0, 0
 }
 
-// Canvas draws atlas sprites on a target image, shifted by an offset.
+// Canvas draws atlas sprites on a frame, shifted by an offset. All coordinates
+// are game pixels.
 type Canvas struct {
 	Atlas  *Atlas
-	Target *ebiten.Image
+	Frame  engine.Frame
 	OX, OY float64
+	W      float64 // width of the page that text is centred on
+	op     ebiten.DrawImageOptions
 }
 
 var _ engine.Canvas = (*Canvas)(nil)
+
+// NewCanvas covers a whole frame.
+func NewCanvas(a *Atlas, f engine.Frame) *Canvas { return &Canvas{Atlas: a, Frame: f, W: f.View} }
+
+// Page is a canvas the size of the original screen in the middle of this one.
+// Menus are laid out on it.
+func (c *Canvas) Page() *Canvas {
+	return &Canvas{Atlas: c.Atlas, Frame: c.Frame, OX: -math.Floor((c.Frame.View - engine.ScreenW) / 2), W: engine.ScreenW}
+}
+
+// snap rounds a position to real pixels, so that art stays sharp while it
+// moves by less than a game pixel.
+func (c *Canvas) snap(v float64) float64 { return math.Floor(v*c.Frame.Zoom + 0.5) }
 
 func (c *Canvas) Sprite(name string, x, y float64, o engine.DrawOpts) {
 	img := c.Atlas.img[name]
 	if img == nil {
 		return
 	}
-	w, h := float64(img.Bounds().Dx()), float64(img.Bounds().Dy())
-	x, y = floor(x-c.OX), floor(y-c.OY)
-	if x+w < 0 || y+h < 0 || x > engine.ScreenW || y > engine.ScreenH {
+	size := img.Bounds().Size()
+	w, h := float64(size.X), float64(size.Y)
+	x, y = x-c.OX, y-c.OY
+	if x+w < 0 || y+h < 0 || x > c.Frame.View || y > engine.ScreenH {
 		return
 	}
-	op := &ebiten.DrawImageOptions{}
+	op := &c.op
+	op.GeoM.Reset()
+	op.ColorScale.Reset()
 	if o.FlipX {
 		op.GeoM.Scale(-1, 1)
 		op.GeoM.Translate(w, 0)
@@ -117,45 +137,40 @@ func (c *Canvas) Sprite(name string, x, y float64, o engine.DrawOpts) {
 		op.GeoM.Scale(1, -1)
 		op.GeoM.Translate(0, h)
 	}
-	op.GeoM.Translate(x, y)
+	op.GeoM.Scale(c.Frame.Zoom, c.Frame.Zoom)
+	op.GeoM.Translate(c.snap(x), c.snap(y))
 	if o.White {
 		op.ColorScale.Scale(4, 4, 4, 1)
 	}
 	if o.Alpha > 0 {
 		op.ColorScale.ScaleAlpha(float32(o.Alpha))
 	}
-	c.Target.DrawImage(img, op)
+	c.Frame.DrawImage(img, op)
 }
 
 func (c *Canvas) Rect(x, y, w, h float64, col color.RGBA) {
-	vector.FillRect(c.Target, float32(floor(x-c.OX)), float32(floor(y-c.OY)), float32(w), float32(h), col, false)
+	z := c.Frame.Zoom
+	vector.FillRect(c.Frame.Image, float32(c.snap(x-c.OX)), float32(c.snap(y-c.OY)), float32(w*z), float32(h*z), col, false)
 }
 
 // Text draws upper-cased text with the 8x8 font.
 func (c *Canvas) Text(s string, x, y float64) {
-	for i, r := range strings.ToUpper(s) {
-		c.Sprite("font/"+string(r), x+float64(i*8), y, engine.DrawOpts{})
-	}
+	c.TextTint(s, x, y, color.RGBA{255, 255, 255, 255})
 }
 
 // TextTint is Text in another colour.
 func (c *Canvas) TextTint(s string, x, y float64, col color.RGBA) {
+	op := &c.op
 	for i, r := range strings.ToUpper(s) {
 		img := c.Atlas.img["font/"+string(r)]
 		if img == nil {
 			continue
 		}
-		op := &ebiten.DrawImageOptions{}
-		op.GeoM.Translate(floor(x-c.OX)+float64(i*8), floor(y-c.OY))
+		op.GeoM.Reset()
+		op.ColorScale.Reset()
+		op.GeoM.Scale(c.Frame.Zoom, c.Frame.Zoom)
+		op.GeoM.Translate(c.snap(x-c.OX+float64(i*8)), c.snap(y-c.OY))
 		op.ColorScale.ScaleWithColor(col)
-		c.Target.DrawImage(img, op)
+		c.Frame.DrawImage(img, op)
 	}
-}
-
-func floor(v float64) float64 {
-	i := float64(int(v))
-	if v < i {
-		i--
-	}
-	return i
 }

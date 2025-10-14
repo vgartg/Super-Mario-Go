@@ -23,6 +23,8 @@ type Session struct {
 	Power               Power
 	Feather, Shield     bool
 	Magnet              int
+	Tally               int  // coins taken in this stage
+	NoExtra             bool // too few coins earlier: hidden 1-ups stay away
 }
 
 // Spot is a place to start from.
@@ -42,6 +44,8 @@ type bump struct {
 // zone is the live state of one area, kept while Mario is elsewhere.
 type zone struct {
 	area   *level.Area
+	secs   []level.Secret // differs from the area's own list once a maze has looped
+	shift  int            // tiles added by the maze so far
 	width  int
 	tiles  []level.Tile
 	spawns []level.Entity
@@ -72,20 +76,24 @@ type World struct {
 
 	Sounds []string // played and cleared by whoever runs the world
 
-	zones  []*zone
-	cur    int
-	freeze int
-	bumps  []bump
-	fx     []particle
-	coinsB map[int]int // hits left in multi-coin bricks
-	nextID int
-	rng    uint32
-	cut    int // cutscene clock
+	zones     []*zone
+	cur       int
+	freeze    int
+	bumps     []bump
+	fx        []particle
+	coinsB    map[int]int // hits left in multi-coin bricks
+	nextID    int
+	rng       uint32
+	cut       int     // cutscene clock
+	fireworks int     // left to go off
+	missed    bool    // a wrong turn earlier in the same maze
+	camX      float64 // camera one frame ago
+	blend     float64 // how far the picture is between the last two frames
 }
 
 // NewWorld starts a level, optionally from a checkpoint.
 func NewWorld(l *level.Level, s Session, from *Spot) *World {
-	w := &World{Session: s, Level: l, Time: l.Time, rng: 0x9E3779B9, coinsB: map[int]int{}}
+	w := &World{blend: 1, Cam: engine.Camera{View: engine.ScreenW}, Session: s, Level: l, Time: l.Time, rng: 0x9E3779B9, coinsB: map[int]int{}}
 	for _, a := range l.Areas() {
 		w.zones = append(w.zones, &zone{area: a, width: a.Width})
 	}
@@ -95,6 +103,7 @@ func NewWorld(l *level.Level, s Session, from *Spot) *World {
 		spot = *from
 		w.Mid = from
 	}
+	w.Tally = 0
 	w.Mario = newMario(w)
 	w.enter(spot.Area, spot.X, spot.Y)
 	return w
@@ -162,8 +171,25 @@ func (w *World) Extend(cols []level.Tile, spawns []level.Entity) {
 	z.tiles = append(z.tiles, cols...)
 	z.width += len(cols) / level.Height
 	z.spawns = append(z.spawns[:len(z.spawns):len(z.spawns)], spawns...)
-	w.Cam.Limit = float64(z.width*tile - engine.ScreenW)
+	w.Cam.Resize(float64(z.width * tile))
 }
+
+// SetView changes how many pixels of the world are visible across.
+func (w *World) SetView(view float64) {
+	if view != w.Cam.View {
+		w.Cam.Zoom(view)
+		w.camX = w.Cam.X
+	}
+}
+
+// right is the right edge of the screen.
+func (w *World) right() float64 { return w.Cam.Right() }
+
+// Secrets lists the secrets of the current area.
+func (w *World) Secrets() []level.Secret { return w.zone().secs }
+
+// Detour is how many extra tiles a maze has put in front of Mario.
+func (w *World) Detour() int { return w.zone().shift }
 
 // enter moves Mario to an area and wakes it up.
 func (w *World) enter(i, tx, ty int) {
@@ -171,10 +197,23 @@ func (w *World) enter(i, tx, ty int) {
 	old.camX = w.Cam.X
 	w.cur = i
 	z := w.zone()
+	if z == old && z.ready {
+		// A pipe back to the same place: everything there starts afresh.
+		*z = zone{area: z.area, width: z.area.Width}
+	}
 	if !z.ready {
 		z.tiles = z.area.Flat()
 		z.spawns = z.area.Entities
+		z.secs = z.area.Secrets
+		z.next, z.ents = 0, nil
 		z.ready = true
+		if w.NoExtra {
+			for i, t := range z.tiles {
+				if t == level.Hidden1Up {
+					z.tiles[i] = level.Empty
+				}
+			}
+		}
 	} else {
 		// Clones of the world may share a sleeping zone, so take a private copy.
 		z.tiles = append([]level.Tile(nil), z.tiles...)
@@ -189,8 +228,10 @@ func (w *World) enter(i, tx, ty int) {
 	m.X, m.Y = float64(tx*tile)+2, float64((ty+1)*tile)-m.H
 	m.VX, m.VY, m.ride = 0, 0, 0
 	m.state = stNormal
-	w.Cam = engine.Camera{Limit: float64(z.width*tile - engine.ScreenW), X: z.camX}
-	if m.X < z.camX || m.X > z.camX+engine.ScreenW-32 || z.camX == 0 {
+	w.missed = false
+	w.Cam = engine.NewCamera(w.Cam.View, float64(z.width*tile))
+	w.Cam.X = math.Max(w.Cam.X, z.camX)
+	if m.X < z.camX || m.X > w.right()-32 || z.camX <= 0 {
 		w.Cam.Jump(m.X)
 	}
 	for z.next < len(z.spawns) && z.spawns[z.next].X*tile < w.Cam.X-2*tile {
@@ -207,6 +248,7 @@ func (w *World) enter(i, tx, ty int) {
 		m.state = stAutowalk
 	}
 	w.spawnAhead()
+	w.Settle()
 }
 
 // At returns the tile at a position, Empty outside the map.
@@ -252,13 +294,14 @@ func (w *World) add(e Entity) {
 	b := e.base()
 	w.nextID++
 	b.ID, b.w = w.nextID, w
+	b.px, b.py = b.X, b.Y
 	z := w.zone()
 	z.ents = append(z.ents, e)
 }
 
 func (w *World) spawnAhead() {
 	z := w.zone()
-	edge := w.Cam.X + engine.ScreenW + 2*tile
+	edge := w.right() + 2*tile
 	for z.next < len(z.spawns) && z.spawns[z.next].X*tile < edge {
 		e := z.spawns[z.next]
 		z.next++
@@ -286,6 +329,7 @@ func (w *World) OneUp(x, y float64) {
 // AddCoin counts a coin; every hundredth is a life.
 func (w *World) AddCoin() {
 	w.Coins++
+	w.Tally++
 	w.Score += 200
 	w.Play("coin")
 	if w.Coins >= 100 {
@@ -305,7 +349,7 @@ func (w *World) Music() string {
 		return "star"
 	}
 	for _, e := range w.zone().ents {
-		if b, ok := e.(*Bowser); ok && !b.Dead && b.X < w.Cam.X+engine.ScreenW {
+		if b, ok := e.(*Bowser); ok && !b.Dead && b.X < w.right() {
 			return "boss"
 		}
 	}
@@ -336,9 +380,20 @@ func (w *World) Locked() (n int) {
 // Busy is true while a cutscene is playing and pausing makes no sense.
 func (w *World) Busy() bool { return w.Mario.state != stNormal || w.Result != Running }
 
+// Settle makes the current positions the starting point for smooth drawing.
+func (w *World) Settle() {
+	w.camX = w.Cam.X
+	w.Mario.px, w.Mario.py = w.Mario.X, w.Mario.Y
+	for _, e := range w.zone().ents {
+		b := e.base()
+		b.px, b.py = b.X, b.Y
+	}
+}
+
 // Update advances the world by one frame.
 func (w *World) Update(in engine.Buttons, dt float64) {
 	w.Frame++
+	w.Settle()
 	if w.Result != Running {
 		return
 	}
@@ -497,7 +552,7 @@ func bounceOff(a, b *Base) {
 // secrets handles maze loops, checkpoints and falling out of bonus rooms.
 func (w *World) secrets() {
 	m := &w.Mario
-	a := w.Area()
+	a, z := w.Area(), w.zone()
 	if mid := a.Mid; mid > 0 && w.Mid == nil && m.X > float64(mid*tile) {
 		y := level.Height - 1
 		for y > 2 && w.Solid(mid, y-1) {
@@ -505,18 +560,25 @@ func (w *World) secrets() {
 		}
 		w.Mid = &Spot{w.cur, mid, y - 1}
 	}
-	for i := range a.Secrets {
-		s := &a.Secrets[i]
+	for i := range z.secs {
+		s := &z.secs[i]
 		switch s.Type {
 		case "loop":
 			at := float64(s.X * tile)
 			if m.state != stNormal || m.X < at || m.X-m.VX-1 >= at {
 				continue
 			}
-			if row := engine.TileAt(m.Bottom() - 1); row >= s.Y && row <= s.TY {
-				continue
+			row := engine.TileAt(m.Bottom() - 1)
+			w.missed = w.missed || row < s.Y || row > s.TY
+			z.forget(s.X)
+			if s.Arg == "part" {
+				return // the verdict comes at the last fork
 			}
-			w.loopBack(float64(s.N * tile))
+			if w.missed {
+				w.loopBack(s.TX, s.N)
+			}
+			w.missed = false
+			return
 		case "fall":
 			if m.Y > engine.ScreenH && m.solid() {
 				w.enter(s.Area, s.TX, s.TY)
@@ -526,15 +588,76 @@ func (w *World) secrets() {
 	}
 }
 
-func (w *World) loopBack(d float64) {
-	w.Mario.X -= d
-	w.Cam.X = math.Max(0, w.Cam.X-d)
-	z := w.zone()
-	z.ents = z.ents[:0:0]
-	z.next = 0
-	for z.next < len(z.spawns) && z.spawns[z.next].X*tile < w.Cam.X+engine.ScreenW {
-		z.next++
+// forget drops the forks up to column x: each of them is judged only once.
+func (z *zone) forget(x int) {
+	var left []level.Secret
+	for _, s := range z.secs {
+		if s.Type != "loop" || s.X > x {
+			left = append(left, s)
+		}
 	}
+	z.secs = left
+}
+
+// loopBack repeats the last n columns in front of column at, so that a wrong
+// turn in a maze leads through the same corridors again without a visible jump.
+func (w *World) loopBack(at, n int) {
+	z := w.zone()
+	h := level.Height
+	tiles := make([]level.Tile, 0, len(z.tiles)+n*h)
+	tiles = append(tiles, z.tiles[:at*h]...)
+	tiles = append(tiles, z.area.Flat()[(at-z.shift-n)*h:(at-z.shift)*h]...)
+	z.tiles = append(tiles, z.tiles[at*h:]...)
+	z.width += n
+
+	// Everything standing in the repeated part comes back as well.
+	from, to := at-z.shift, at-z.shift+n // columns of the untouched map, moved by n
+	z.shift += n
+	inside := func(x float64) bool { return x >= float64(from-n) && x < float64(to-n) }
+	var spawns, later []level.Entity
+	for _, e := range z.spawns {
+		if e.X >= float64(at) {
+			e.X += float64(n)
+			later = append(later, e)
+		} else {
+			spawns = append(spawns, e)
+		}
+	}
+	z.next = len(spawns)
+	for _, e := range z.area.Entities {
+		if inside(e.X) {
+			e.X += float64(z.shift)
+			spawns = append(spawns, e)
+		}
+	}
+	z.spawns = append(spawns, later...)
+
+	var secs []level.Secret
+	for _, s := range z.secs {
+		if s.X >= at {
+			s.X += n
+			if s.Type == "loop" {
+				s.TX += n
+			}
+		}
+		secs = append(secs, s)
+	}
+	for _, s := range z.area.Secrets {
+		if inside(float64(s.X)) {
+			s.X += z.shift
+			if s.Type == "loop" {
+				s.TX += z.shift
+			}
+			secs = append(secs, s)
+		}
+	}
+	z.secs = secs
+	for _, e := range z.ents {
+		if b := e.base(); b.X >= float64(at*tile) {
+			b.Dead = true
+		}
+	}
+	w.Cam.Resize(float64(z.width * tile))
 }
 
 func (w *World) sweep() {

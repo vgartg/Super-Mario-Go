@@ -426,3 +426,43 @@ func TestAutoRun(t *testing.T) {
 		t.Errorf("speed %.2f, want %.2f", w.Mario.VX, runMax)
 	}
 }
+
+func TestFireworks(t *testing.T) {
+	seen := map[int]bool{}
+	for time := 351; time <= 360; time++ {
+		w := room(t, Small, `
+			.........................
+			#########################
+			#########################`, "flag 6 11")
+		w.Time = time
+		until(t, w, right, "the pole", func() bool { return w.Mario.state == stFlag })
+		want := map[int]int{1: 1, 3: 3, 6: 6}[w.Time%10]
+		seen[want] = true
+		if w.fireworks != want {
+			t.Errorf("clock %d: %d fireworks, want %d", w.Time, w.fireworks, want)
+		}
+		for n := 0; n < 1500 && w.Result == Running; n++ {
+			w.Update(0, 1)
+		}
+		if w.Result != Cleared || w.fireworks != 0 {
+			t.Errorf("clock %d: result %d, %d fireworks left", time, w.Result, w.fireworks)
+		}
+	}
+	if len(seen) != 4 {
+		t.Errorf("only %d of the 4 cases happened", len(seen))
+	}
+}
+
+func TestDrawingDoesNotMoveAnything(t *testing.T) {
+	w := room(t, Small, flat, "goomba 10 12")
+	step(w, right, 20)
+	x, cam := w.Mario.X, w.Cam
+	var shown float64
+	w.Show(427, 0.5, func(float64, float64) { shown = w.Mario.X })
+	if w.Mario.X != x || w.Cam != cam {
+		t.Error("the world changed")
+	}
+	if shown >= x || shown <= x-w.Mario.VX {
+		t.Errorf("shown at %.2f, want something between %.2f and %.2f", shown, x-w.Mario.VX, x)
+	}
+}

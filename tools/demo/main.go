@@ -18,7 +18,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	run, _ := bot.Solve(entities.NewWorld(l, entities.Session{Lives: 3}, nil), bot.Options{Beam: 200})
+	w := entities.NewWorld(l, entities.Session{Lives: 3}, nil)
+	w.SetView(bot.WideView)
+	run, _ := bot.Solve(w, bot.Options{Beam: 200})
 	if run == nil {
 		log.Fatal("the bot is stuck in 1-1")
 	}

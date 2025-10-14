@@ -40,7 +40,7 @@ func (f *Fireball) Update(dt float64) {
 	if f.Ground {
 		f.VY = -3
 	}
-	if f.X < f.w.Cam.X-8 || f.X > f.w.Cam.X+engine.ScreenW {
+	if f.X < f.w.Cam.X-8 || f.X > f.w.right() {
 		f.Dead = true
 		return
 	}

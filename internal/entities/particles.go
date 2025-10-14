@@ -92,10 +92,12 @@ func (w *World) popCoin(tx, ty int) {
 // fxRand keeps decoration from disturbing the game's own random numbers.
 func (w *World) fxRand() float64 { return float64((w.Frame*7919+len(w.fx)*104729)%1000) / 1000 }
 
-func (p *particle) draw(c engine.Canvas) {
+// draw shows a particle a fraction of a frame before its current place.
+func (p *particle) draw(c engine.Canvas, lag float64) {
+	x, y := p.x-p.vx*lag, p.y-(p.vy-p.g)*lag
 	if p.text != "" {
 		for i, r := range p.text {
-			c.Sprite("font/small"+string(r), p.x+float64(i*5), p.y, engine.DrawOpts{})
+			c.Sprite("font/small"+string(r), x+float64(i*5), y, engine.DrawOpts{})
 		}
 		return
 	}
@@ -107,5 +109,5 @@ func (p *particle) draw(c engine.Canvas) {
 		}
 		name += fmt.Sprint(f + 1)
 	}
-	c.Sprite(name, p.x, p.y, engine.DrawOpts{FlipY: p.upside})
+	c.Sprite(name, x, y, engine.DrawOpts{FlipY: p.upside})
 }

@@ -3,11 +3,10 @@ package game
 import (
 	_ "embed"
 	"fmt"
+	"image/color"
 	"log"
 	"math"
 	"runtime"
-
-	"github.com/hajimehoshi/ebiten/v2"
 
 	"mario/internal/bot"
 	"mario/internal/engine"
@@ -60,7 +59,7 @@ func newTitle(a *App) *title {
 	}
 	if l, err := level.Load(a.levels, 1, 1); err == nil {
 		t.stage = l
-		t.world = entities.NewWorld(l, newSession(), nil)
+		t.rewind()
 		if t.demo, err = bot.Parse(demoRun); err != nil {
 			log.Printf("demo: %v", err)
 		}
@@ -124,17 +123,26 @@ func (t *title) playDemo(dt float64) {
 
 func (t *title) stopDemo() {
 	t.pos = 0
-	t.world = entities.NewWorld(t.stage, newSession(), nil)
+	t.rewind()
 }
 
-func (t *title) Draw(screen *ebiten.Image) {
+// rewind puts the demo back to its beginning. It always runs as if on a wide
+// screen, or the enemies would not be where they were when it was recorded.
+func (t *title) rewind() {
+	t.world = entities.NewWorld(t.stage, newSession(), nil)
+	t.world.SetView(bot.WideView)
+}
+
+func (t *title) Draw(screen engine.Frame) {
 	c := t.canvas(screen)
-	if t.world != nil {
-		screen.Fill(t.world.Sky())
-		c.OX = t.world.Cam.X
-		t.world.Draw(c)
-		c.OX = 0
+	if w := t.world; w != nil {
+		screen.Fill(w.Sky())
+		w.Show(c.W, screen.Blend, func(x, _ float64) {
+			c.OX = x
+			w.Draw(c)
+		})
 	}
+	c = c.Page()
 	if t.pos > 0 {
 		if t.frame/30%2 == 0 {
 			ui.Center(c, "DEMO - PRESS ANY KEY", 48, ui.White)
@@ -144,13 +152,14 @@ func (t *title) Draw(screen *ebiten.Image) {
 	c.Sprite("ui/logo", 32, 24+math.Round(math.Sin(float64(t.frame)/40)*2), engine.DrawOpts{})
 	if !t.open {
 		if t.frame/32%4 != 3 {
-			ui.Center(c, engine.Prompt("PRESS ENTER", "PRESS A"), 136, ui.White)
+			ui.Center(c, engine.Prompt("PRESS ENTER", "PRESS A"), 122, ui.White)
 		}
 	} else {
+		c.Rect(62, 108, 132, 70, color.RGBA{0, 0, 0, 150})
 		t.menu.Draw(c, 84, 114, 13)
 	}
-	ui.Center(c, fmt.Sprintf("TOP %06d", t.save.Best), 190, ui.White)
-	c.TextTint(version.Version, 4, 228, ui.White)
+	ui.Center(c, fmt.Sprintf("TOP %06d", t.save.Best), 228, ui.White)
+	c.TextTint(version.Version, c.OX+4, 228, ui.White)
 }
 
 // worldSelect lists every stage, locked ones greyed out.
@@ -199,8 +208,8 @@ func (w *worldSelect) Update(float64) {
 	}
 }
 
-func (w *worldSelect) Draw(screen *ebiten.Image) {
-	c := w.canvas(screen)
+func (w *worldSelect) Draw(screen engine.Frame) {
+	c := w.canvas(screen).Page()
 	screen.Fill(ui.Black)
 	ui.Center(c, "SELECT A STAGE", 12, ui.White)
 	for world := 1; world <= save.Worlds; world++ {

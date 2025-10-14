@@ -5,9 +5,8 @@ package engine
 import "image/color"
 
 const (
-	ScreenW = 256
+	ScreenW = 256 // width of the original screen, the visible part can be wider
 	ScreenH = 240
-	Scale   = 3
 	Tile    = 16
 	TPS     = 60
 )

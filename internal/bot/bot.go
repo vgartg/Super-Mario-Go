@@ -310,11 +310,12 @@ func (f *field) at(w *entities.World) float64 {
 		return float64(f.extra[goal]*engine.Tile+hp*80) + math.Abs(m.CX()-x)/4
 	}
 	g := f.maps[goal][w.AreaIndex()]
-	tx, ty := engine.TileAt(m.CX()), engine.TileAt(m.Bottom()-1)
+	cx := m.CX() - float64(w.Detour()*engine.Tile)
+	tx, ty := engine.TileAt(cx), engine.TileAt(m.Bottom()-1)
 	ty = max(0, min(ty, level.Height-1))
 	tx = max(0, min(tx, len(g)/level.Height-1))
 	d := float64(g[tx*level.Height+ty])
-	frac := (m.CX() - float64(tx*engine.Tile)) / engine.Tile
+	frac := (cx - float64(tx*engine.Tile)) / engine.Tile
 	if tx+1 < len(g)/level.Height && g[(tx+1)*level.Height+ty] < g[tx*level.Height+ty] {
 		d -= frac
 	} else {

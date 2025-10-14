@@ -71,6 +71,7 @@ type Base struct {
 	Age    int
 	ID     int
 	w      *World
+	px, py float64 // position one frame ago
 }
 
 func (b *Base) base() *Base         { return b }

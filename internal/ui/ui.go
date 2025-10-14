@@ -6,9 +6,6 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/vector"
-
 	"mario/internal/assets"
 	"mario/internal/engine"
 	"mario/internal/entities"
@@ -25,29 +22,31 @@ var (
 
 // Center draws a line in the middle of the screen.
 func Center(c *assets.Canvas, s string, y float64, col color.RGBA) {
-	c.TextTint(s, float64(engine.ScreenW-len(s)*8)/2, y, col)
+	c.TextTint(s, math.Floor((c.W-float64(len(s)*8))/2), y, col)
 }
 
-// HUD draws the four columns at the top.
+// HUD spreads the four columns over the top of the screen.
 func HUD(c *assets.Canvas, w *entities.World, name string, frame int) {
-	c.Text("MARIO", 24, 8)
-	c.Text(fmt.Sprintf("%06d", w.Score), 24, 16)
-	c.Sprite("ui/coin", 88, 16, engine.DrawOpts{})
-	c.Text(fmt.Sprintf("x%02d", w.Coins), 96, 16)
-	c.Text("WORLD", 144, 8)
-	c.Text(name, 144+float64(40-len(name)*8)/2, 16)
+	at := func(x float64) float64 { return math.Floor(x * c.W / engine.ScreenW) }
+	score, coins, world, clock := at(24), at(88), at(144), at(200)
+	c.Text("MARIO", score, 8)
+	c.Text(fmt.Sprintf("%06d", w.Score), score, 16)
+	c.Sprite("ui/coin", coins, 16, engine.DrawOpts{})
+	c.Text(fmt.Sprintf("x%02d", w.Coins), coins+8, 16)
+	c.Text("WORLD", world, 8)
+	c.Text(name, world+float64(40-len(name)*8)/2, 16)
 	if w.Endless {
-		c.Text("DIST", 200, 8)
-		c.Text(fmt.Sprintf("%4d", int(w.Mario.X)/engine.Tile), 200, 16)
+		c.Text("DIST", clock, 8)
+		c.Text(fmt.Sprintf("%4d", int(w.Mario.X)/engine.Tile), clock, 16)
 	} else {
-		c.Text("TIME", 200, 8)
+		c.Text("TIME", clock, 8)
 		col := White
 		if w.Time <= 100 && frame/16%2 == 0 {
 			col = Orange
 		}
-		c.TextTint(fmt.Sprintf(" %03d", w.Time), 200, 16, col)
+		c.TextTint(fmt.Sprintf(" %03d", w.Time), clock, 16, col)
 	}
-	x := 24.0
+	x := score
 	icon := func(on bool, name string) {
 		if on {
 			c.Sprite(name, x, 27, engine.DrawOpts{})
@@ -70,7 +69,7 @@ func Box(c *assets.Canvas, x, y, w, h float64) {
 
 // Shade darkens the whole screen.
 func Shade(c *assets.Canvas, alpha uint8) {
-	c.Rect(0, 0, engine.ScreenW, engine.ScreenH, color.RGBA{0, 0, 0, alpha})
+	c.Rect(c.OX, c.OY, c.Frame.View, engine.ScreenH, color.RGBA{0, 0, 0, alpha})
 }
 
 // Item is a menu line. Left and Right react to the arrows if set.
@@ -152,19 +151,25 @@ func Bar(v int) string {
 }
 
 // Iris covers everything outside a circle, for level transitions.
-func Iris(dst *ebiten.Image, cx, cy, r float64) {
-	for y := range engine.ScreenH {
-		dy := float64(y) + 0.5 - cy
-		half := 0.0
-		if math.Abs(dy) < r {
-			half = math.Sqrt(r*r - dy*dy)
+func Iris(c *assets.Canvas, cx, cy, r float64) {
+	step := 1 / c.Frame.Zoom
+	full := func(y, h float64) {
+		if h > 0 {
+			c.Rect(c.OX, c.OY+y, c.Frame.View, h, Black)
 		}
-		left, right := cx-half, cx+half
-		if left > 0 {
-			vector.FillRect(dst, 0, float32(y), float32(left), 1, Black, false)
+	}
+	top := math.Max(0, math.Floor((cy-r)/step)*step)
+	bottom := math.Min(engine.ScreenH, math.Ceil((cy+r)/step)*step)
+	full(0, top)
+	full(bottom, engine.ScreenH-bottom)
+	for y := top; y < bottom; y += step {
+		dy := y + step/2 - cy
+		half := math.Sqrt(math.Max(0, r*r-dy*dy))
+		if left := cx - half; left > 0 {
+			c.Rect(c.OX, c.OY+y, left, step, Black)
 		}
-		if right < engine.ScreenW {
-			vector.FillRect(dst, float32(right), float32(y), float32(engine.ScreenW-right), 1, Black, false)
+		if right := cx + half; right < c.Frame.View {
+			c.Rect(c.OX+right, c.OY+y, c.Frame.View-right+1, step, Black)
 		}
 	}
 }

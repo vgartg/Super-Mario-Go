@@ -20,6 +20,9 @@ func init() {
 		}
 		return c
 	})
+	register("shoal", func(_ *World, e level.Entity) Entity {
+		return &Shoal{Base: at(e, tile, tile), until: float64(e.N) * tile}
+	})
 	register("cheeps", func(_ *World, e level.Entity) Entity {
 		return &CheepRain{Base: at(e, tile, tile), until: float64(e.N) * tile}
 	})
@@ -93,6 +96,40 @@ func (f *Cheep) Draw(c engine.Canvas) {
 	c.Sprite(fmt.Sprintf("%s/swim%d", f.skin, f.anim(2, 8)), f.X-1, f.Y-2, f.flip())
 }
 
+// Shoal sends cheep cheeps from the right edge, one after another.
+type Shoal struct {
+	Base
+	until float64
+}
+
+func (s *Shoal) Clone() Entity        { c := *s; return &c }
+func (s *Shoal) Draw(_ engine.Canvas) {}
+
+func (s *Shoal) Update(float64) {
+	w := s.w
+	if s.Dead = w.right() > s.until; s.Dead || !w.Mario.solid() {
+		return
+	}
+	s.X = w.right()
+	if s.Age%80 != 79 {
+		return
+	}
+	n := 0
+	for _, e := range w.zone().ents {
+		if _, ok := e.(*Cheep); ok {
+			n++
+		}
+	}
+	if n >= 3+int(w.Cam.View)/engine.ScreenW {
+		return
+	}
+	e := level.Entity{Type: "cheep", X: w.right()/tile + 0.5, Y: float64(3 + int(w.rand()*9))}
+	if w.rand() < 0.5 {
+		e.Arg = "gray"
+	}
+	w.add(spawners["cheep"](w, e))
+}
+
 // CheepRain keeps throwing cheep cheeps out of the water below a bridge.
 type CheepRain struct {
 	Base
@@ -107,12 +144,12 @@ func (r *CheepRain) Update(float64) {
 		r.Dead = true
 		return
 	}
-	r.X = w.Cam.X + engine.ScreenW
+	r.X = w.right()
 	if !w.Mario.solid() || r.Age%48 != 47 {
 		return
 	}
 	f := &Cheep{foe: foe{skin: "cheep", corpse: "swim1"}, leaping: true}
-	f.Rect = engine.Rect{X: w.Cam.X + w.rand()*engine.ScreenW, Y: engine.ScreenH, W: 14, H: 12}
+	f.Rect = engine.Rect{X: w.Cam.X + w.rand()*w.Cam.View, Y: engine.ScreenH, W: 14, H: 12}
 	f.VX = (0.5 + w.rand()*1.3) * sign(w.Mario.CX()-f.X)
 	f.VY = -5.2 - w.rand()*0.8
 	f.Dir = sign(f.VX)

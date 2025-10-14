@@ -13,6 +13,8 @@ func init() {
 		kind, width := e.Arg, 48.0
 		if s, ok := strings.CutSuffix(kind, "-short"); ok {
 			kind, width = s, 32
+		} else if s, ok := strings.CutSuffix(kind, "-tiny"); ok {
+			kind, width = s, 24
 		}
 		l := &Lift{Base: at(e, width, 8), kind: kind, reach: float64(e.N) * tile / 2, link: e.N}
 		l.X = e.X * tile
@@ -24,13 +26,14 @@ func init() {
 		return &Spring{Base: at(e, tile, tile)}
 	})
 	register("vine", func(_ *World, e level.Entity) Entity {
-		return &Vine{Base: Base{Rect: engine.Rect{X: e.X*tile + 4, Y: e.Y * tile, W: 8}}, root: e.Y * tile}
+		return &Vine{Base: Base{Rect: engine.Rect{X: e.X*tile + 4, Y: e.Y * tile, W: 8}}, root: e.Y * tile, top: -tile}
 	})
 }
 
 // Lift is a moving platform. Kinds:
 //
-//	h, v     sway around the starting point, N tiles from end to end
+//	h, v     sway to the right or down from the starting point, N tiles from
+//	         end to end
 //	up, down endless elevators that wrap around the screen
 //	fall     drops once stepped on
 //	slide    sets off to the right once stepped on
@@ -61,6 +64,10 @@ func (l *Lift) Update(dt float64) {
 	l.solid = true
 	switch l.kind {
 	case "h":
+		if l.link == 3 { // the kind the first eight worlds use: starts from the right
+			l.X = l.homeX + l.reach + l.reach*math.Cos(float64(l.Age)/38)
+			break
+		}
 		l.X = l.homeX + l.reach - l.reach*math.Cos(float64(l.w.Frame)/60)
 	case "v":
 		l.Y = l.homeY + l.reach - l.reach*math.Cos(float64(l.w.Frame)/60)
@@ -231,13 +238,14 @@ func (s *Spring) Draw(c engine.Canvas) {
 type Vine struct {
 	Base
 	root float64
+	top  float64 // where it stops growing
 }
 
 func (v *Vine) Clone() Entity { c := *v; return &c }
 func (v *Vine) Layer() int    { return layerBack }
 
 func (v *Vine) Update(dt float64) {
-	if v.Y > -tile {
+	if v.Y > v.top {
 		v.Y -= 1 * dt
 		v.H = v.root - v.Y
 	}

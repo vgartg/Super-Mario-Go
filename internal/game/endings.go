@@ -5,8 +5,6 @@ import (
 	"math"
 	"time"
 
-	"github.com/hajimehoshi/ebiten/v2"
-
 	"mario/internal/engine"
 	"mario/internal/entities"
 	"mario/internal/level"
@@ -46,8 +44,8 @@ func (g *gameOver) Update(float64) {
 	}
 }
 
-func (g *gameOver) Draw(screen *ebiten.Image) {
-	c := g.canvas(screen)
+func (g *gameOver) Draw(screen engine.Frame) {
+	c := g.canvas(screen).Page()
 	screen.Fill(ui.Black)
 	ui.Center(c, "GAME OVER", 80, ui.White)
 	ui.Center(c, fmt.Sprintf("SCORE %06d", g.score), 100, ui.Gray)
@@ -94,8 +92,8 @@ func (s *scores) Update(float64) {
 	}
 }
 
-func (s *scores) Draw(screen *ebiten.Image) {
-	c := s.canvas(screen)
+func (s *scores) Draw(screen engine.Frame) {
+	c := s.canvas(screen).Page()
 	screen.Fill(ui.Black)
 	head := "RUN OVER"
 	if s.place == 1 && s.clock/12%2 == 0 {
@@ -134,9 +132,14 @@ func (w *win) Update(float64) {
 	}
 }
 
-func (w *win) Draw(screen *ebiten.Image) {
+func (w *win) Draw(screen engine.Frame) {
 	c := w.canvas(screen)
 	screen.Fill(ui.Black)
+	for x := 0.0; x < c.W; x += 16 {
+		c.Sprite("tile/overworld/ground", x, 208, engine.DrawOpts{})
+		c.Sprite("tile/overworld/ground", x, 224, engine.DrawOpts{})
+	}
+	c = c.Page()
 	for i := range 5 {
 		// Fireworks: rings of sparks that grow and fade.
 		t := (w.clock + i*29) % 145
@@ -150,10 +153,6 @@ func (w *win) Draw(screen *ebiten.Image) {
 			r := float64(t) * 0.5
 			c.Sprite("fx/spark", x+math.Cos(a)*r, y+math.Sin(a)*r+float64(t*t)/400, engine.DrawOpts{Alpha: 1 - float64(t)/75})
 		}
-	}
-	for x := 0.0; x < engine.ScreenW; x += 16 {
-		c.Sprite("tile/overworld/ground", x, 208, engine.DrawOpts{})
-		c.Sprite("tile/overworld/ground", x, 224, engine.DrawOpts{})
 	}
 	hop := math.Abs(math.Sin(float64(w.clock)/14)) * 12
 	c.Sprite("mario/big/idle", 104, 176-hop, engine.DrawOpts{})

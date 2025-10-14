@@ -15,7 +15,10 @@ func init() {
 		if b.n == 0 {
 			b.n = 6
 		}
-		if e.Arg == "ccw" {
+		if strings.HasPrefix(e.Arg, "fast") {
+			b.spin = 0.043
+		}
+		if strings.HasSuffix(e.Arg, "ccw") {
 			b.spin = -b.spin
 		}
 		return b
@@ -30,6 +33,7 @@ func init() {
 		return p
 	})
 	register("bowser", newBowser)
+	register("flames", func(_ *World, e level.Entity) Entity { return &FlameRain{Base: at(e, tile, tile)} })
 	register("axe", func(_ *World, e level.Entity) Entity { return &Axe{Base: at(e, 14, 14)} })
 	register("toad", func(_ *World, e level.Entity) Entity { return &Friend{Base: at(e, 14, 24), who: "toad"} })
 	register("princess", func(_ *World, e level.Entity) Entity {
@@ -49,7 +53,8 @@ func (b *Firebar) Clone() Entity { c := *b; return &c }
 
 func (b *Firebar) ball(i int) engine.Rect {
 	r := float64(i) * 8
-	return engine.Rect{X: b.CX() + math.Cos(b.angle)*r - 4, Y: b.CY() + math.Sin(b.angle)*r - 4, W: 8, H: 8}
+	a := b.angle - b.spin*b.w.lag()
+	return engine.Rect{X: b.CX() + math.Cos(a)*r - 4, Y: b.CY() + math.Sin(a)*r - 4, W: 8, H: 8}
 }
 
 func (b *Firebar) Update(dt float64) {
@@ -259,7 +264,7 @@ func (f *BowserFlame) Clone() Entity { c := *f; return &c }
 func (f *BowserFlame) Update(dt float64) {
 	f.Y = approach(f.Y, f.goal, 0.5*dt)
 	f.X += f.VX * dt
-	if f.X < f.w.Cam.X-40 || f.X > f.w.Cam.X+engine.ScreenW+40 {
+	if f.X < f.w.Cam.X-40 || f.X > f.w.right()+40 {
 		f.Dead = true
 	}
 	if f.w.Mario.solid() && f.Overlaps(f.w.Mario.hurtbox()) {
@@ -269,6 +274,37 @@ func (f *BowserFlame) Update(dt float64) {
 
 func (f *BowserFlame) Draw(c engine.Canvas) {
 	c.Sprite(fmt.Sprintf("bowser/flame%d", f.anim(2, 4)), f.X-1, f.Y-1, f.flip())
+}
+
+// FlameRain is Bowser breathing fire from far away: flames keep coming from
+// beyond the edge of the screen until he shows up himself.
+type FlameRain struct {
+	Base
+	next int
+}
+
+func (r *FlameRain) Clone() Entity        { c := *r; return &c }
+func (r *FlameRain) Draw(_ engine.Canvas) {}
+
+func (r *FlameRain) Update(float64) {
+	w := r.w
+	for _, e := range w.zone().ents {
+		if b, ok := e.(*Bowser); ok && b.X < w.right() {
+			r.Dead = true
+			return
+		}
+	}
+	r.X = w.right() // stay alive while the camera moves
+	if r.next++; r.next < 160 || !w.Mario.solid() {
+		return
+	}
+	r.next = int(w.rand() * 60)
+	f := &BowserFlame{}
+	f.goal = float64(7+int(w.rand()*4))*tile + 5
+	f.Rect = engine.Rect{X: w.right() + 4, Y: f.goal, W: 22, H: 6}
+	f.Dir, f.VX = -1, -1.3
+	w.add(f)
+	w.Play("bowserfire")
 }
 
 // Axe cuts the bridge.

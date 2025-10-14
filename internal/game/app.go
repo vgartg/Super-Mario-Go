@@ -104,9 +104,7 @@ func (a *App) store() {
 	}
 }
 
-func (a *App) canvas(screen *ebiten.Image) *assets.Canvas {
-	return &assets.Canvas{Atlas: a.atlas, Target: screen}
-}
+func (a *App) canvas(f engine.Frame) *assets.Canvas { return assets.NewCanvas(a.atlas, f) }
 
 // startStage shows the card and then the level.
 func (a *App) startStage(world, stage int, s entities.Session, from *entities.Spot) {
@@ -125,9 +123,16 @@ func (a *App) startStage(world, stage int, s entities.Session, from *entities.Sp
 	a.Switch(newCard(a, l, s, from))
 }
 
+// extraCoins is how many coins the third stage of a world wants before the next
+// world hides a 1-up at its beginning. Warping there needs none.
+var extraCoins = [...]int{21, 35, 22, 27, 23, 24, 35, 99}
+
 // next moves on after a cleared stage.
 func (a *App) next(world, stage int, s entities.Session) {
 	a.save.Best = max(a.save.Best, s.Score)
+	if stage == 3 && world <= len(extraCoins) {
+		s.NoExtra = s.Tally < extraCoins[world-1]
+	}
 	switch {
 	case world == save.Worlds && stage == save.Stages:
 		a.save.Finished = true

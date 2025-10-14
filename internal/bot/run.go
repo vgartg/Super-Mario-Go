@@ -7,6 +7,9 @@ import (
 	"mario/internal/engine"
 )
 
+// WideView is the visible width of a 16:9 screen in game pixels.
+const WideView = 427
+
 // String packs a run into "buttonsxframes" words.
 func (r Run) String() string {
 	var words []string

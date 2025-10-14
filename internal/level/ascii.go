@@ -92,6 +92,8 @@ func ParseASCII(r io.Reader) (*Level, error) {
 			if cur.Tileset == "" {
 				cur.Tileset = val
 			}
+		case "decor":
+			cur.Decor = val
 		case "tileset":
 			cur.Tileset = val
 		case "music":
@@ -197,6 +199,9 @@ func (l *Level) WriteASCII(w io.Writer) error {
 		fmt.Fprintf(b, "\narea: %d\nbiome: %s\n", i, a.Biome)
 		if a.Tileset != a.Biome {
 			fmt.Fprintf(b, "tileset: %s\n", a.Tileset)
+		}
+		if a.Decor != "" {
+			fmt.Fprintf(b, "decor: %s\n", a.Decor)
 		}
 		fmt.Fprintf(b, "music: %s\nat: %d %d\n", a.Music, a.StartX, a.StartY)
 		if a.Water {

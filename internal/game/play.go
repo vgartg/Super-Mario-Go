@@ -5,8 +5,6 @@ import (
 	"math"
 	"time"
 
-	"github.com/hajimehoshi/ebiten/v2"
-
 	"mario/internal/endless"
 	"mario/internal/engine"
 	"mario/internal/entities"
@@ -40,8 +38,8 @@ func (k *card) Update(float64) {
 	}
 }
 
-func (k *card) Draw(screen *ebiten.Image) {
-	c := k.canvas(screen)
+func (k *card) Draw(screen engine.Frame) {
+	c := k.canvas(screen).Page()
 	screen.Fill(ui.Black)
 	ui.Center(c, fmt.Sprintf("WORLD %s", k.stage.Name), 88, ui.White)
 	if k.stage.Stage == 1 && k.stage.World < len(worldNames) {
@@ -86,6 +84,7 @@ func newEndless(a *App) *play {
 
 func newPlay(a *App, l *level.Level, s entities.Session, from *entities.Spot) *play {
 	p := &play{App: a, world: entities.NewWorld(l, s, from)}
+	p.world.SetView(a.View())
 	p.world.Hints = a.save.Settings.Hints
 	p.menu = ui.Menu{Beep: a.sound.Play, Items: []ui.Item{
 		{Label: "RESUME", Pick: p.resume},
@@ -111,6 +110,7 @@ const irisTime = 32
 func (p *play) Update(dt float64) {
 	p.input.Poll()
 	p.frame++
+	p.world.SetView(p.View())
 	if p.paused {
 		switch {
 		case p.input.Pressed(engine.BtnBack):
@@ -125,6 +125,7 @@ func (p *play) Update(dt float64) {
 	}
 	if p.input.Pressed(engine.BtnStart) || p.input.Pressed(engine.BtnBack) {
 		p.paused, p.menu.Cursor = true, 0
+		p.world.Settle()
 		p.sound.Pause(true)
 		p.sound.Play("pause")
 		return
@@ -159,6 +160,7 @@ func (p *play) finish() {
 	case entities.Cleared:
 		p.next(w.Level.World, w.Level.Stage, s)
 	case entities.Warped:
+		s.NoExtra = false
 		p.startStage(w.WarpTo, 1, s, nil)
 	case entities.Died:
 		s.Lives--
@@ -171,25 +173,27 @@ func (p *play) finish() {
 	}
 }
 
-func (p *play) Draw(screen *ebiten.Image) {
+func (p *play) Draw(screen engine.Frame) {
 	w := p.world
 	screen.Fill(w.Sky())
 	c := p.canvas(screen)
-	c.OX, c.OY = w.Cam.Offset(w.Frame)
-	w.Draw(c)
-	c.OX, c.OY = 0, 0
-	mx, my := w.Mario.CX()-w.Cam.X, w.Mario.CY()
-	switch {
-	case p.close > 0:
-		ui.Iris(screen, mx, my, 280*(1-float64(p.close)/irisTime))
-	case p.open < irisTime:
-		ui.Iris(screen, mx, my, 280*math.Pow(float64(p.open)/irisTime, 1.5))
-	}
-	name := w.Level.Name
-	ui.HUD(c, w, name, p.frame)
+	w.Show(c.W, screen.Blend, func(x, y float64) {
+		c.OX, c.OY = x, y
+		w.Draw(c)
+		c.OX, c.OY = 0, 0
+		mx, my := w.Mario.CX()-w.Cam.X, w.Mario.CY()
+		full := c.W + 40
+		switch {
+		case p.close > 0:
+			ui.Iris(c, mx, my, full*(1-(float64(p.close)+screen.Blend-1)/irisTime))
+		case p.open < irisTime:
+			ui.Iris(c, mx, my, full*math.Pow(math.Max(0, float64(p.open)+screen.Blend-1)/irisTime, 1.5))
+		}
+	})
+	ui.HUD(c, w, w.Level.Name, p.frame)
 	if w.Hint != "" {
 		width := float64(len(w.Hint)*8 + 12)
-		ui.Box(c, (engine.ScreenW-width)/2, 40, width, 18)
+		ui.Box(c, math.Floor((c.W-width)/2), 40, width, 18)
 		ui.Center(c, w.Hint, 45, ui.White)
 	}
 	for i, ln := range w.Message {
@@ -197,6 +201,7 @@ func (p *play) Draw(screen *ebiten.Image) {
 	}
 	if p.paused {
 		ui.Shade(c, 110)
+		c = c.Page()
 		ui.Box(c, 60, 84, 136, 72)
 		ui.Center(c, "PAUSE", 94, ui.Yellow)
 		p.menu.Draw(c, 84, 116, 16)

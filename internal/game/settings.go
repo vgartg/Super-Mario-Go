@@ -1,6 +1,7 @@
 package game
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -15,7 +16,8 @@ type settings struct {
 	*App
 	main, keys ui.Menu
 	inKeys     bool
-	waiting    int // action being rebound, -1 when idle
+	waiting    int          // action being rebound, -1 when idle
+	down       []ebiten.Key // keys held one tick ago
 }
 
 func newSettings(a *App) *settings {
@@ -60,7 +62,7 @@ func newSettings(a *App) *settings {
 				}
 				return s.keyName(act.Btn)
 			},
-			Pick: func() { s.waiting = i },
+			Pick: func() { s.waiting, s.down = i, inpututil.AppendPressedKeys(nil) },
 		})
 	}
 	s.keys.Items = append(s.keys.Items,
@@ -115,7 +117,12 @@ func (s *settings) Update(float64) {
 }
 
 func (s *settings) capture() {
-	for _, k := range inpututil.AppendJustPressedKeys(nil) {
+	was := s.down
+	s.down = inpututil.AppendPressedKeys(nil)
+	for _, k := range s.down {
+		if slices.Contains(was, k) {
+			continue
+		}
 		if k == ebiten.KeyEscape {
 			s.waiting = -1
 			return
@@ -138,8 +145,8 @@ func (s *settings) capture() {
 	}
 }
 
-func (s *settings) Draw(screen *ebiten.Image) {
-	c := s.canvas(screen)
+func (s *settings) Draw(screen engine.Frame) {
+	c := s.canvas(screen).Page()
 	screen.Fill(ui.Black)
 	if s.inKeys {
 		ui.Center(c, "CONTROLS", 24, ui.White)

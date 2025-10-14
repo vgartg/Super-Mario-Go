@@ -42,7 +42,7 @@ func (r *rig) press(bs ...engine.Buttons) {
 func (r *rig) hold(b engine.Buttons, frames int) {
 	r.held = b
 	for range frames {
-		if err := r.Loop.Update(); err != nil {
+		if err := r.Loop.Step(); err != nil {
 			r.t.Fatal(err)
 		}
 	}

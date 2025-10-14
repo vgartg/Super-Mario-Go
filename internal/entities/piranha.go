@@ -26,6 +26,7 @@ type Piranha struct {
 	foe
 	mouth float64 // top of the pipe
 	out   float64 // how far it has come out
+	was   float64 // the same, one frame ago
 	wait  int
 	down  bool
 }
@@ -34,6 +35,7 @@ func (p *Piranha) Clone() Entity { c := *p; return &c }
 func (p *Piranha) Layer() int    { return layerBack }
 
 func (p *Piranha) Update(dt float64) {
+	p.was = p.out
 	if p.wait > 0 {
 		p.wait--
 		return
@@ -78,6 +80,6 @@ func (p *Piranha) Knock(dir float64, by Cause) bool {
 
 func (p *Piranha) Draw(c engine.Canvas) {
 	if p.out > 0 {
-		c.Sprite(fmt.Sprintf("%s/bite%d", p.skin, p.anim(2, 8)), p.X-2, p.mouth-p.out, engine.DrawOpts{})
+		c.Sprite(fmt.Sprintf("%s/bite%d", p.skin, p.anim(2, 8)), p.X-2, p.mouth-p.out+(p.out-p.was)*p.w.lag(), engine.DrawOpts{})
 	}
 }
