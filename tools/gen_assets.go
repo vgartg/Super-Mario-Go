@@ -270,6 +270,8 @@ var tilesets = []tileset{
 	{"castle", "B>D,P>L", map[string]string{"q1": "", "q2": "", "q3": "", "used": "B>D", "castlebridge": "", "ground": "B>D,P>W"}},
 	{"underwater", "", map[string]string{"ground": "B>G,P>l", "brick1": "B>G,P>l", "brick2": "B>G,P>l", "hard": "B>G,P>l"}},
 	{"snow", "", map[string]string{"brick1": "B>v,P>W", "brick2": "B>v,P>W", "hard": "B>v,P>W", "treetop_l": "g>W,G>V,K>v", "treetop_m": "g>W,G>V,K>v", "treetop_r": "g>W,G>V,K>v", "pipe": "G>v,g>W"}},
+	{"gray", "B>D,P>L,H>D", map[string]string{"q1": "", "q2": "", "q3": "", "used": "B>D", "treetop_l": "g>L,G>D", "treetop_m": "g>L,G>D", "treetop_r": "g>L,G>D", "coral": "", "castlebridge": ""}},
+	{"mushroom", "", map[string]string{"treetop_l": "g>O,G>R", "treetop_m": "g>O,G>R", "treetop_r": "g>O,G>R"}},
 	{"desert", "", map[string]string{"brick1": "B>S,P>Y,K>B", "brick2": "B>S,P>Y,K>B", "hard": "B>S,P>Y,K>B", "treetop_l": "g>Y,G>S,K>B", "treetop_m": "g>Y,G>S,K>B", "treetop_r": "g>Y,G>S,K>B"}},
 	{"forest", "", map[string]string{"brick1": "B>H,P>g,K>K", "brick2": "B>H,P>g", "hard": "B>H,P>B"}},
 	{"cave", "", map[string]string{"brick1": "B>D,P>V,K>K", "brick2": "B>D,P>V", "hard": "B>D,P>V", "treetop_l": "g>V,G>D", "treetop_m": "g>V,G>D", "treetop_r": "g>V,G>D"}},
@@ -720,7 +722,7 @@ func (b book) scenery() {
 	}
 	b["bg/fence"] = fence
 	b["bg/fence_white"] = fence.recolor("S>W,B>V")
-	for _, ts := range []string{"overworld", "night", "snow", "desert", "forest", "cave", "sky", "castle"} {
+	for _, ts := range []string{"overworld", "night", "snow", "desert", "forest", "cave", "sky", "castle", "gray", "mushroom"} {
 		br := b["tile/"+ts+"/brick2"]
 		c, d := castle(br, false), castle(br, true)
 		if ts != "overworld" && ts != "night" {

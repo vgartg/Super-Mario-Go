@@ -47,4 +47,4 @@ bowser 215 9 boss+hammer
 axe 219 8
 princess 228 12 1
 secrets:
-loop 156 7 38 -> 0 0 9
+loop 148 7 38 -> 0 160 9
