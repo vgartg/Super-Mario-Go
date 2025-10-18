@@ -41,6 +41,8 @@ Flags:
 - `-levels levels` reads levels from a folder instead of the built-in ones
 - `-mute` turns the sound off
 
+The picture fills the whole window: a 16:9 screen shows more of the level to the left and right than the original did. F11 switches to fullscreen
+
 Progress, settings and the endless top ten are kept in `save/save.json` next to where you start the game
 
 ## Browser version
@@ -65,6 +67,7 @@ GitHub Actions publishes it to Pages on every push to `main`. Progress is kept i
 | Climb a vine | Up or W | Up |
 | Pause, confirm | Enter | Start |
 | Back | Esc | Back |
+| Fullscreen | F11 | |
 
 Mario runs on his own while an arrow is held, so two keys are enough for a running jump. Many keyboards can't report Shift, Right and Space together. Turn AUTO RUN off in Settings to run only with Shift. Keys can be changed there too
 
@@ -72,8 +75,8 @@ Phones and tablets get on-screen buttons in the browser version, both in portrai
 
 ## What is inside
 
-- [x] Worlds 1-8, four stages each. 1-1 follows the original map, the rest are built after the originals but are not exact copies
-- [x] Warp zones in 1-2 and 4-2, bonus rooms, vines, maze castles
+- [x] Worlds 1-8, four stages each. Blocks, enemies, pipes and secrets stand where they stood in the original
+- [x] Warp zones in 1-2 and 4-2, bonus rooms, vines to the clouds, hidden blocks, castles that repeat after a wrong turn, fireworks at the flag
 - [x] World 9 desert, world 10 snow, world 11 forest, cave, sky and the last castle
 - [x] Endless Run: a random road that gets harder and changes scenery every 130 tiles
 - [x] Small, super and fire Mario, star, 1-up
@@ -156,7 +159,7 @@ Sprites live in `tools/art` as text too. `go run ./tools` redraws the sheets and
 go test ./...
 ```
 
-They cover movement, blocks, enemies, menus and saves, and the bot plays through all 44 stages and a dozen endless roads
+They cover movement, blocks, enemies, menus and saves, and go through every pipe, vine and warp. The bot plays all 44 stages at two screen widths and a dozen endless roads. After changing 1-1 or the way Mario moves, run `go run ./tools/demo` to record the title screen demo again
 
 ## License
 
