@@ -78,12 +78,22 @@ func (b *Base) base() *Base         { return b }
 func (b *Base) Bounds() engine.Rect { return b.Rect }
 func (b *Base) Layer() int          { return layerFront }
 
+// legs is the height of the part that bumps into tiles. Tall enemies duck under
+// anything a goomba fits under: the original checks only the row at their feet.
+const legs = 14
+
 // fall applies gravity and moves with tile collisions. It reports a wall hit.
 func (b *Base) fall(dt, gravity, limit float64) (wall bool) {
 	b.VY = math.Min(b.VY+gravity*dt, limit)
-	wall = engine.MoveX(b.w, &b.Rect, b.VX*dt)
+	head := 0.0
+	if b.W < tile {
+		head = math.Max(0, b.H-legs)
+	}
+	body := engine.Rect{X: b.X, Y: b.Y + head, W: b.W, H: b.H - head}
+	wall = engine.MoveX(b.w, &body, b.VX*dt)
 	down := b.VY > 0
-	hit := engine.MoveY(b.w, &b.Rect, b.VY*dt)
+	hit := engine.MoveY(b.w, &body, b.VY*dt)
+	b.X, b.Y = body.X, body.Y-head
 	b.Ground = hit && down
 	if hit {
 		b.VY = 0

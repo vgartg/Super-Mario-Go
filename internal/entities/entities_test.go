@@ -466,3 +466,37 @@ func TestDrawingDoesNotMoveAnything(t *testing.T) {
 		t.Errorf("shown at %.2f, want something between %.2f and %.2f", shown, x-w.Mario.VX, x)
 	}
 }
+
+// TestTunnels sends every walker through a gap one tile high.
+func TestTunnels(t *testing.T) {
+	for _, kind := range []string{"goomba", "koopa", "koopa red", "buzzy", "spiny", "firegoomba", "icekoopa"} {
+		name, arg, _ := strings.Cut(kind, " ")
+		if !Known(name) {
+			t.Errorf("no %s", name)
+			continue
+		}
+		w := room(t, Small, `
+			....................
+			....................
+			....................
+			......######........
+			......######........
+			......######........
+			....................
+			####################
+			####################`)
+		w.add(spawners[name](w, level.Entity{Type: name, Arg: arg, X: 14, Y: 12}))
+		e := w.zone().ents[len(w.zone().ents)-1].base()
+		if e.VX == 0 {
+			e.VX = -walkSpeed
+		}
+		w.Mario.Star = 1 << 20
+		w.Mario.X = 0
+		for n := 0; n < 900 && e.X > 4*tile; n++ {
+			w.Update(0, 1)
+		}
+		if e.X > 4*tile {
+			t.Errorf("%s got no further than tile %.1f", kind, e.X/tile)
+		}
+	}
+}
