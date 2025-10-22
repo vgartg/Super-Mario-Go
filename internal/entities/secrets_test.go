@@ -189,3 +189,32 @@ func TestHiddenThings(t *testing.T) {
 		}
 	}
 }
+
+// TestWarpZonesStayOnScreen runs to the far wall of every warp zone: the
+// camera never goes back, so all the pipes have to be in reach from there.
+func TestWarpZonesStayOnScreen(t *testing.T) {
+	stages(t, func(t *testing.T, l *level.Level) {
+		for i, a := range l.Areas() {
+			first := math.Inf(1)
+			for _, s := range a.Secrets {
+				if s.Type == "warp" {
+					first = math.Min(first, float64(s.X*tile))
+				}
+			}
+			if math.IsInf(first, 1) {
+				continue
+			}
+			for _, view := range []float64{256, 427, 620} {
+				w := NewWorld(l, Session{Lives: 3}, &Spot{Area: i, X: a.Width - 3, Y: 12})
+				w.SetView(view)
+				for range 600 {
+					w.Mario.X = float64((a.Width - 3) * tile)
+					w.Cam.Follow(w.Mario.X)
+				}
+				if w.Cam.X > first {
+					t.Errorf("area %d, view %.0f: the first pipe is %.0f pixels off the screen", i, view, w.Cam.X-first)
+				}
+			}
+		}
+	})
+}
