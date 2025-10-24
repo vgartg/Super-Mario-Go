@@ -32,6 +32,7 @@ type DrawOpts struct {
 	FlipX, FlipY bool
 	Alpha        float64 // 0 means opaque
 	White        bool    // draw as a solid white silhouette
+	Clip         Rect    // draw only inside this box, unless it is empty
 }
 
 // Canvas is the only drawing API entities see. Keeping it an interface lets

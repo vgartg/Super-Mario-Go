@@ -145,7 +145,13 @@ func (c *Canvas) Sprite(name string, x, y float64, o engine.DrawOpts) {
 	if o.Alpha > 0 {
 		op.ColorScale.ScaleAlpha(float32(o.Alpha))
 	}
-	c.Frame.DrawImage(img, op)
+	dst := c.Frame.Image
+	if r := o.Clip; r.W > 0 {
+		dst = dst.SubImage(image.Rect(
+			int(c.snap(r.X-c.OX)), int(c.snap(r.Y-c.OY)),
+			int(c.snap(r.Right()-c.OX)), int(c.snap(r.Bottom()-c.OY)))).(*ebiten.Image)
+	}
+	dst.DrawImage(img, op)
 }
 
 func (c *Canvas) Rect(x, y, w, h float64, col color.RGBA) {

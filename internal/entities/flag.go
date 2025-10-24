@@ -102,7 +102,7 @@ func (k *Castle) Draw(c engine.Canvas) { drawCastle(c, k.w, k.X, k.Bottom(), k.b
 
 func (m *Mario) grabPole(f *Flag) {
 	m.state, m.clock = stFlag, 0
-	m.VX, m.VY = 0, 0
+	m.VX, m.VY, m.rim = 0, 0, 0
 	m.Duck = false
 	m.X = f.X - m.W + 2
 	m.Dir = 1
@@ -138,16 +138,17 @@ func (m *Mario) updateFlag(dt float64) {
 	if m.Ground = engine.MoveY(w, &m.Rect, m.VY*dt); m.Ground {
 		m.VY = 0
 	}
-	door := m.X + 1
+	door := m.X + 1 // right edge of the doorway
 	for _, e := range w.zone().ents {
 		if f, ok := e.(*Flag); ok {
-			door = f.castleX() + 34
+			door = f.castleX() + 50
 			if f.big {
-				door = f.castleX() + 66
+				door = f.castleX() + 84
 			}
+			m.rim = door
 		}
 	}
-	if m.X >= door || m.clock > 400 {
+	if m.X-2 >= door || m.clock > 400 {
 		m.state, m.clock = stDone, 0
 	}
 }
@@ -184,7 +185,7 @@ func (w *World) finish() {
 func (w *World) firework() {
 	spots := [...][2]float64{{0, 96}, {48, 64}, {96, 112}, {96, 64}, {0, 96}, {32, 48}}
 	at := spots[w.fireworks%len(spots)]
-	x, y := w.Mario.X-48+at[0], at[1]
+	x, y := w.Mario.X-64+at[0], at[1]
 	w.Score += 500
 	w.Play("cannon")
 	w.boom(x, y)

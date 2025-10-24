@@ -242,6 +242,7 @@ func (w *World) enter(i, tx, ty int) {
 		m.X = float64((tx+1)*tile) - m.W/2
 		m.Y = float64(ty * tile)
 		m.state, m.clock = stPipeUp, 0
+		m.rim = m.Y + tile/2
 		w.Play("pipe")
 	}
 	if z.area.Autowalk {

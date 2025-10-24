@@ -255,10 +255,17 @@ func namesOf(set string) *[256][4]string {
 	return n
 }
 
+// frame is how many columns of wall are drawn around a room that is narrower
+// than the screen. It is dark behind them.
+const frame = 2
+
 // look returns the tile to draw at a column. Rooms narrower than the screen
-// are framed by copies of their left wall.
+// are framed by copies of their left wall, open places just go on.
 func (w *World) look(tx, ty int) level.Tile {
 	if width := w.Width(); (tx < 0 || tx >= width) && float64(width*tile) < w.Cam.View {
+		if w.Solid(0, level.Height/2) && (tx < -frame || tx >= width+frame) {
+			return level.Empty
+		}
 		tx = 0
 	}
 	return w.At(tx, ty)
@@ -294,15 +301,20 @@ func (w *World) drawTile(c engine.Canvas, set string, tx, ty int) {
 }
 
 func (w *World) drawWarpText(c engine.Canvas) {
-	shown := false
+	const welcome = "WELCOME TO WARP ZONE!"
+	first, last, y := 0, 0, 0
 	for _, s := range w.Secrets() {
 		if s.Type != "warp" {
 			continue
 		}
 		c.Text(string(rune('0'+s.N)), float64(s.X*tile+12), float64(s.Y*tile-24))
-		if !shown {
-			c.Text("WELCOME TO WARP ZONE!", float64(s.X*tile-20), float64(s.Y*tile-56))
-			shown = true
+		if y == 0 {
+			first, y = s.X, s.Y
 		}
+		last = s.X
+	}
+	if y > 0 {
+		middle := float64(first+last+2) / 2 * tile
+		c.Text(welcome, middle-float64(len(welcome)*4), float64(y*tile-56))
 	}
 }

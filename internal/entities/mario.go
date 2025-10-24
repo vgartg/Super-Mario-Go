@@ -104,7 +104,8 @@ type Mario struct {
 	prevBottom float64
 	px, py     float64 // position one frame ago
 	exit       *level.Secret
-	morph      int // transformation animation
+	rim        float64 // edge of the pipe or door Mario goes behind
+	morph      int     // transformation animation
 	morphFrom  Power
 	w          *World
 }
@@ -649,12 +650,14 @@ func (m *Mario) enterPipes() {
 		if s.Arg == "right" {
 			if m.held.Has(engine.BtnRight) && math.Abs(m.Right()-x) < 1.5 && math.Abs(m.Bottom()-y-2*tile) < 2 {
 				m.exit, m.state, m.clock = s, stPipeRight, 0
+				m.rim = x + tile/2
 				m.w.Play("pipe")
 			}
 			continue
 		}
 		if m.held.Has(engine.BtnDown) && math.Abs(m.Bottom()-y) < 1 && math.Abs(m.CX()-x-tile) < 9 {
 			m.exit, m.state, m.clock = s, stPipeDown, 0
+			m.rim = y + tile/2
 			m.VX = 0
 			m.w.Play("pipe")
 		}
@@ -820,10 +823,26 @@ func (m *Mario) Draw(c engine.Canvas) {
 			pose = "idle"
 		}
 	}
-	c.Sprite("mario/"+set+"/"+pose, m.X-2, m.Bottom()-h+0.5, engine.DrawOpts{FlipX: m.Dir < 0})
+	c.Sprite("mario/"+set+"/"+pose, m.X-2, m.Bottom()-h+0.5, engine.DrawOpts{FlipX: m.Dir < 0, Clip: m.visible()})
 	if m.w.Shield {
-		c.Sprite("item/shield", m.CX()-8+math.Cos(float64(m.w.Frame)/12)*16, m.CY()-8, engine.DrawOpts{Alpha: 0.8})
+		c.Sprite("item/shield", m.CX()-8+math.Cos(float64(m.w.Frame)/12)*16, m.CY()-8, engine.DrawOpts{Alpha: 0.8, Clip: m.visible()})
 	}
+}
+
+// visible is the part of the world Mario can be seen in while he goes through a
+// pipe or a door. The tiles alone don't hide him: pipes are a little narrower
+// than their rims.
+func (m *Mario) visible() engine.Rect {
+	const far = 1000
+	switch m.state {
+	case stPipeDown, stPipeUp:
+		return engine.Rect{X: m.X - far, Y: m.rim - far, W: 2 * far, H: far}
+	case stPipeRight, stCastle:
+		if m.rim > 0 {
+			return engine.Rect{X: m.rim - far, Y: -far, W: far, H: 2 * far}
+		}
+	}
+	return engine.Rect{}
 }
 
 func approach(v, to, by float64) float64 {
