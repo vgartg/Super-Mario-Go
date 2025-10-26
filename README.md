@@ -61,7 +61,7 @@ GitHub Actions publishes it to Pages on every push to `main`. Progress is kept i
 | Action | Keyboard | Gamepad |
 |---|---|---|
 | Walk | Arrows or A / D | D-pad or left stick |
-| Jump, swim | Space, Z or K | A |
+| Jump, swim | Space, Up, W, Z or K | A |
 | Run, throw fireballs | Shift, X or J | B or X |
 | Crouch, enter a pipe | Down or S | Down |
 | Climb a vine | Up or W | Up |

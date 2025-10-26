@@ -250,11 +250,15 @@ func (v *Vine) Update(dt float64) {
 		v.H = v.root - v.Y
 	}
 	m := &v.w.Mario
-	if m.state == stNormal && m.held.Has(engine.BtnUp) && v.Overlaps(m.Rect) && math.Abs(m.CX()-v.CX()) < 9 {
-		m.state = stVine
+	if m.state == stNormal && m.held.Has(engine.BtnUp) && v.inReach(m) {
+		m.state, m.hop = stVine, false
 		m.X = v.CX() - m.W/2
 		m.Duck = false
 	}
+}
+
+func (v *Vine) inReach(m *Mario) bool {
+	return v.Overlaps(m.Rect) && math.Abs(m.CX()-v.CX()) < 9
 }
 
 func (v *Vine) Draw(c engine.Canvas) {

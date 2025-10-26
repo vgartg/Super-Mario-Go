@@ -88,6 +88,7 @@ type Mario struct {
 	Keys   int
 
 	held, prev engine.Buttons
+	up, hop    bool // the up key is down, and it means a jump
 	state      state
 	clock      int
 	arc        jumpArc
@@ -125,7 +126,28 @@ func newMario(w *World) Mario {
 	return m
 }
 
-func (m *Mario) input(in engine.Buttons) { m.prev, m.held = m.held, in }
+func (m *Mario) input(in engine.Buttons) {
+	fresh := in.Has(engine.BtnHop) && !m.up
+	m.up = in.Has(engine.BtnHop)
+	if fresh && m.state == stNormal && !m.w.vineAt(m) {
+		m.hop = true
+	}
+	m.hop = m.hop && m.up
+	if m.hop {
+		in |= engine.BtnJump
+	}
+	m.prev, m.held = m.held, in
+}
+
+// vineAt reports whether Mario can grab a vine where he is.
+func (w *World) vineAt(m *Mario) bool {
+	for _, e := range w.zone().ents {
+		if v, ok := e.(*Vine); ok && v.inReach(m) {
+			return true
+		}
+	}
+	return false
+}
 
 func (m *Mario) pressed(b engine.Buttons) bool { return m.held&^m.prev&b != 0 }
 

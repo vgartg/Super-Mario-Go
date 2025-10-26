@@ -19,6 +19,7 @@ const (
 	BtnStart
 	BtnBack
 	BtnDash // running without the fire button, set by auto run
+	BtnHop  // the up key of a keyboard: a jump, unless there is a vine to climb
 )
 
 // Has reports whether every bit of b is set.
@@ -86,6 +87,9 @@ func (in *Input) Poll() {
 				in.Held |= btn
 			}
 		}
+	}
+	if in.Held.Has(BtnUp) {
+		in.Held |= BtnHop
 	}
 	in.Held |= pollTouch()
 	in.pads = ebiten.AppendGamepadIDs(in.pads[:0])

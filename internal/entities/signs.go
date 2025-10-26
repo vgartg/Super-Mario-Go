@@ -19,7 +19,7 @@ func init() {
 
 var hints = map[string]string{
 	"move":   "ARROWS OR A/D TO WALK",
-	"jump":   "HOLD SPACE TO JUMP HIGHER",
+	"jump":   "HOLD SPACE OR UP: JUMP HIGHER",
 	"block":  "HIT ? BLOCKS FROM BELOW",
 	"run":    "RUN UP FOR LONGER JUMPS",
 	"pipe":   "PRESS DOWN ON THIS PIPE",

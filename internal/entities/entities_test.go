@@ -500,3 +500,31 @@ func TestTunnels(t *testing.T) {
 		}
 	}
 }
+
+// TestUpJumps checks that the up key works as a second jump key and still
+// climbs vines.
+func TestUpJumps(t *testing.T) {
+	up := engine.BtnUp | engine.BtnHop
+	w := room(t, Small, flat)
+	floor := w.Mario.Y
+	step(w, 0, 5)
+	top := floor
+	for range 60 {
+		w.Update(up, 1)
+		top = math.Min(top, w.Mario.Y)
+	}
+	if floor-top < 4*tile {
+		t.Errorf("jumped %.0f pixels high", floor-top)
+	}
+	if !w.Mario.Ground {
+		t.Error("holding the key must not jump again")
+	}
+
+	v := &Vine{Base: Base{Rect: engine.Rect{X: w.Mario.CX() - 4, Y: 0, W: 8, H: 13 * tile}}, root: 13 * tile, top: 0}
+	step(w, 0, 2)
+	w.add(v)
+	step(w, up, 30)
+	if w.Mario.state != stVine || w.Mario.Y > floor-20 {
+		t.Errorf("state %d at %.0f, want a climb", w.Mario.state, w.Mario.Y)
+	}
+}
