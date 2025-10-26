@@ -17,8 +17,13 @@ func init() {
 	register("koopa", newKoopa)
 	register("buzzy", func(w *World, e level.Entity) Entity {
 		k := &Koopa{foe: foe{Base: at(e, 14, 14), skin: "buzzy", corpse: "shell", fireproof: true}, armour: true}
-		if w.tinted("") == "_gray" {
+		switch w.tinted("") {
+		case "_gray":
 			k.skin = "buzzy_gray"
+		case "":
+			if w.Sky() != skies["night"] {
+				k.skin = "buzzy_dark"
+			}
 		}
 		k.VX = -walkSpeed
 		return k

@@ -63,7 +63,7 @@ var scenery = map[string][]decor{
 		decor{"bg/pine_big", 39, -48, 0}, decor{"bg/pine_small", 41, -32, 0}, decor{"bg/fence", 42, -16, 0}, decor{"bg/fence", 43, -16, 0},
 		decor{"bg/pine_small", 45, -32, 0}),
 	"desert": append(clouds(""),
-		decor{"bg/pyramid", 2, -48, 0.3}, decor{"bg/hill_small_sand", 16, -19, 0},
+		decor{"bg/pyramid", 2, -48, 0}, decor{"bg/hill_small_sand", 16, -19, 0},
 		decor{"bg/cactus", 12, -40, 0}, decor{"bg/cactus", 29, -40, 0}, decor{"bg/hill_big_sand", 35, -35, 0}),
 	"snow": append(clouds(""),
 		decor{"bg/hill_big_white", 0, -35, 0}, decor{"bg/pine_big_white", 13, -48, 0},
@@ -188,7 +188,7 @@ func (w *World) drawDecor(c engine.Canvas, x0 int) {
 				continue // nothing to hang from
 			}
 			if y < 0 {
-				if d.drift == 0 && !w.flatAt(tx, d.sprite) {
+				if !w.flatAt(tx, d.sprite) {
 					continue
 				}
 				y += 13 * tile
@@ -198,13 +198,15 @@ func (w *World) drawDecor(c engine.Canvas, x0 int) {
 	}
 }
 
-// flatAt keeps hills and bushes away from pits.
+// flatAt keeps hills and bushes away from pits, spikes, castles and the pole.
 func (w *World) flatAt(tx int, sprite string) bool {
 	n := 1
 	switch {
+	case sprite == "bg/pyramid":
+		n = 6
 	case len(sprite) > 11 && sprite[:11] == "bg/hill_big":
 		n = 5
-	case sprite[:7] == "bg/hill", sprite[:7] == "bg/tree", sprite == "bg/bush2":
+	case sprite[:7] == "bg/hill", sprite[:7] == "bg/tree", sprite == "bg/bush2", sprite == "bg/bush_white2":
 		n = 3
 	case sprite == "bg/bush3":
 		n = 4
@@ -212,7 +214,22 @@ func (w *World) flatAt(tx int, sprite string) bool {
 		n = 2
 	}
 	for i := range n {
-		if !w.Solid(tx+i, 13) {
+		if !w.Solid(tx+i, 13) || w.At(tx+i, 12) == level.Spike {
+			return false
+		}
+	}
+	x0, x1 := float64(tx*tile), float64((tx+n)*tile)
+	for _, e := range w.Area().Entities {
+		if e.Type != "castle" && e.Type != "flag" {
+			continue
+		}
+		from := e.X * tile
+		_, _, width := castleShape(w, from, 0, e.N == 1)
+		to := from + width
+		if e.Type == "flag" {
+			from, to = from-tile, to+castleGap*tile
+		}
+		if x0 < to && x1 > from {
 			return false
 		}
 	}

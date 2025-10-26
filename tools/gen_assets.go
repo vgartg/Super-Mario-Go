@@ -240,6 +240,7 @@ func (b book) variants() {
 	swap("goomba/", "goomba_fire/", "B>R,Y>O,K>H")
 	swap("hammerbro/", "hammerbro_blue/", "G>U,g>C")
 	swap("buzzy/", "buzzy_gray/", "v>D,V>L")
+	swap("buzzy/", "buzzy_dark/", "v>K,V>D") // the blue one is lost against the sky
 	swap("piranha/", "piranha_blue/", "G>U,g>C")
 	swap("cheep/", "cheep_gray/", "R>D")
 	swap("bowser/", "bowser_dark/", "G>D,g>L,S>P")
