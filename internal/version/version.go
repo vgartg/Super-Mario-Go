@@ -2,4 +2,4 @@
 package version
 
 // Version is shown on the title screen and used for release archives.
-const Version = "1.3.1"
+const Version = "1.3.2"
